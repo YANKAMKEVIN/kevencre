@@ -65,8 +65,12 @@ adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 attendre 180 "KEVENCRE natif prêt v$V" || echec "relance impossible"
 sleep 8
 adb shell input keyevent KEYCODE_BACK
-sleep 5
-if vivant; then echec "le bouton retour n'a pas fermé l'appli depuis le menu titre"; fi
+attendre 30 "KEVENCRE retour : quitte" || echec "le bouton retour n'est pas arrivé au jeu (menu titre)"
+sleep 4
+# Android garde parfois le processus en cache après la fermeture : on vérifie que l'appli n'est plus au premier plan.
+if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "$PKG"; then
+  echec "le bouton retour n'a pas fermé l'appli depuis le menu titre"
+fi
 plantage && echec "plantage à la fermeture"
 echo "OK retour : l'appli se ferme depuis le menu principal"
 adb logcat -d > "$OUT/logcat.txt" 2>&1 || true

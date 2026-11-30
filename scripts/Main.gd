@@ -62,6 +62,7 @@ func _notification(what: int) -> void:
 func retour() -> void:
 	var ecran: Node = current.get_child(0) if current is CanvasLayer and current.get_child_count() > 0 else current
 	if ecran and ecran.has_method("peut_quitter") and ecran.peut_quitter():
+		print("KEVENCRE retour : quitte")
 		get_tree().quit()
 	else:
 		TouchControls.appui("pause")
