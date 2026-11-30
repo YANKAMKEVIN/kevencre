@@ -37,13 +37,32 @@ func _ready() -> void:
 		var m: Node = load("res://tools/Metrics.gd").new()
 		add_child(m)
 		return
+	if TouchControls.voulues():
+		var tc := TouchControls.new()
+		tc.name = "TouchControls"
+		add_child(tc)
 	for a in args:
 		if a.begins_with("--shots") or a.begins_with("--test"):
 			var t: Node = load("res://tools/AutoTest.gd").new()
 			t.name = "AutoTest"
 			add_child(t)
 			return
+	if OS.has_feature("mobile"):
+		print("KEVENCRE natif prêt v%s" % ProjectSettings.get_setting("application/config/version"))
 	goto("title")
+
+## Retour d'Android (bouton ou geste) : comme la touche pause (ouvre ou ferme la pause, referme
+## l'aide, revient du choix des chapitres) ; sur le menu principal du titre, quitte l'appli.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		retour()
+
+func retour() -> void:
+	var ecran: Node = current.get_child(0) if current is CanvasLayer and current.get_child_count() > 0 else current
+	if ecran and ecran.has_method("peut_quitter") and ecran.peut_quitter():
+		get_tree().quit()
+	else:
+		TouchControls.appui("pause")
 
 ## Tous les scripts .gd du projet (hors .godot et addons), triés.
 static func scripts_in(dir: String) -> Array[String]:
@@ -87,6 +106,9 @@ func goto(what: String, arg: Variant = null, replay := false) -> void:
 		current = cl
 	add_child(current)
 	move_child(current, 0)
+	var tc := get_node_or_null("TouchControls")
+	if tc:
+		tc.ecran = what
 	await get_tree().process_frame
 	var tw2 := create_tween()
 	tw2.tween_property(fade, "modulate:a", 0.0, 0.5)

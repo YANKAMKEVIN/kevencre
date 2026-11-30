@@ -99,6 +99,8 @@ func _ready() -> void:
 	dv.add_child(dlg_text)
 	dlg.add_child(dv)
 	dlg.visible = false
+	dlg.mouse_filter = Control.MOUSE_FILTER_STOP   # au doigt : toucher la bulle fait avancer le dialogue
+	dlg.gui_input.connect(_tap_dialogue)
 	add_child(dlg)
 	# pause
 	pause_box = _panel(Color(0.97, 0.94, 0.87, 0.97))
@@ -116,6 +118,10 @@ func _ready() -> void:
 		var l := _label(24)
 		l.text = s
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.custom_minimum_size = Vector2(0, 56)   # cible au doigt
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_STOP
+		l.gui_input.connect(_tap_pause.bind(pause_btns.size()))
 		pv.add_child(l)
 		pause_btns.append(l)
 	pause_box.add_child(pv)
@@ -246,17 +252,7 @@ func _process(delta: float) -> void:
 		if Input.is_action_just_pressed("pause"):
 			_set_pause(false)
 		elif Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("ui_accept"):
-			match pause_i:
-				0:
-					_set_pause(false)
-				1:
-					_set_pause(false)
-					if level.player and not level.player.dead and not level.finished:
-						level.player.die()
-				2:
-					_set_pause(false)
-					Game.timing = false
-					Game.main.goto("title")
+			_choisir_pause(pause_i)
 	elif Input.is_action_just_pressed("pause") and not level.finished:
 		_set_pause(true)
 	ctl.queue_redraw()
@@ -268,6 +264,30 @@ func _notification(what: int) -> void:
 		return
 	if Game.pause_on_focus_loss and not paused and not dlg_active and level and not level.finished and is_inside_tree():
 		_set_pause(true)
+
+func _choisir_pause(i: int) -> void:
+	match i:
+		0:
+			_set_pause(false)
+		1:
+			_set_pause(false)
+			if level.player and not level.player.dead and not level.finished:
+				level.player.die()
+		2:
+			_set_pause(false)
+			Game.timing = false
+			Game.main.goto("title")
+
+func _tap_pause(ev: InputEvent, i: int) -> void:
+	if paused and TouchControls.tape(ev):
+		pause_i = i
+		_refresh_pause()
+		_choisir_pause(i)
+
+func _tap_dialogue(ev: InputEvent) -> void:
+	if dlg_active and dlg_cool <= 0 and TouchControls.tape(ev):
+		dlg_cool = 0.12
+		_advance()
 
 func _set_pause(on: bool) -> void:
 	paused = on

@@ -162,3 +162,14 @@ func test_chapitre_du_delaveur() -> void:
 	check(l.boss.blob_pts[0] != Vector2.ZERO, "le Délaveur est dessiné (tableaux de dessin remplis)")
 	l.queue_free()
 	await phys(2)
+
+
+## Retour d'Android : il ne ferme l'appli que depuis le menu principal du titre.
+func test_retour_android_quitte_seulement_le_menu_principal() -> void:
+	var s := await _title()
+	check(s.peut_quitter(), "menu principal : le retour quitte l'appli")
+	s.mode = "chapters"
+	check(not s.peut_quitter(), "choix des chapitres : le retour revient au menu")
+	s.mode = "help"
+	check(not s.peut_quitter(), "aide : le retour la referme")
+	s.queue_free()
