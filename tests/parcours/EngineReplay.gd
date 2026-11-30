@@ -16,14 +16,20 @@ extends RefCounted
 ## Le papier qui se déchire reste actif pendant chaque programme (0,5 s après qu'on s'y pose), mais le
 ## temps passé à se recaler au milieu d'une case ne compte pas : le modèle part comme si Sépia venait de s'y poser.
 ##
-## Les ennemis, l'autel (dialogue) et le cadre de sortie (changement de chapitre) sont retirés : le modèle
-## les ignore, et on vérifie ici les mouvements. Les traits d'encre de l'étape précédente sont effacés
-## avant chaque programme, comme dans le modèle.
+## L'autel (dialogue) et le cadre de sortie (changement de chapitre) sont retirés. Les ennemis aussi au
+## premier rejeu : le modèle les ignore, et on vérifie d'abord les mouvements. Un second rejeu les garde
+## (with_enemies) : Sépia ne meurt pas (gouttes de vie remises à chaque étape), mais un coup la repousse et
+## fait rater l'étape ; elle revient alors au point de départ de l'étape, attend un peu que l'ennemi passe
+## et réessaie, comme un joueur patient. Ce rejeu dit si un ennemi bloque le chemin pour de bon.
+## Les traits d'encre de l'étape précédente sont effacés avant chaque programme, comme dans le modèle.
 
 const Driver := preload("res://tests/parcours/Driver.gd")
 const Reachability := preload("res://tests/parcours/Reachability.gd")
 const TS := 48.0
-const REMOVED := ["Tache.gd", "Corbac.gd", "Crachin.gd", "Shrine.gd", "Goal.gd"]
+const ENEMIES := ["Tache.gd", "Corbac.gd", "Crachin.gd"]
+const REMOVED := ["Shrine.gd", "Goal.gd"]
+const PATIENCE := 8          # essais d'une même étape après un coup reçu
+const WAIT_FRAMES := 60      # attente avant de réessayer (images de physique, 0,5 s)
 const IDLE := {"x": 0.0, "y": 0.0, "jump": false, "dash": false}
 
 var t: Node              # le lanceur (TestCase) : arbre, place()
@@ -37,17 +43,31 @@ var failures: Array[String] = []
 var dead_ends: Array[String] = []       # étapes qu'aucun programme du modèle ne reproduit : on a pris un détour
 var alternatives := 0                   # étapes réussies avec une autre suite d'entrées que celle de l'analyse
 var first_misses: Array[String] = []    # programmes de l'analyse que le moteur ne reproduit pas
+var with_enemies := false
+var hits := 0                           # coups reçus (rejeu avec les ennemis)
+var waits := 0                          # étapes réessayées après un coup
+var _hurt := false
 const MAX_ALTERNATIVES := 60
 
 
-func _init(runner: Node, level: Node2D, reach: Reachability) -> void:
+func _init(runner: Node, level: Node2D, reach: Reachability, enemies := false) -> void:
 	t = runner
 	l = level
 	r = reach
+	with_enemies = enemies
 	for n in l.world.get_children():
 		var s: Script = n.get_script()
-		if s and REMOVED.has(s.resource_path.get_file()):
+		if s == null:
+			continue
+		var f := s.resource_path.get_file()
+		if REMOVED.has(f) or (ENEMIES.has(f) and not with_enemies):
 			n.queue_free()
+	l.player.hurt_signal.connect(_on_hurt)
+
+
+func _on_hurt() -> void:
+	hits += 1
+	_hurt = true
 
 
 ## Joue la chaîne d'étapes [case, programme, pinceau] ; la dernière vise l'objet de la case obj.
@@ -69,7 +89,7 @@ func play(chain: Array, obj: Vector2i, obj_kind: String) -> Array:
 		var to: Vector2i = obj if last else chain[i + 1][0]
 		var rect := goal_rect if last else Rect2()
 		edges += 1
-		if not await _settle_on(from):
+		if not await _settle_patient(from):
 			recalages += 1
 			recalage_at.append("%s (Sépia en %s)" % [str(from), str(r.cell_at(l.player.global_position))])
 			await t.place(l, from.x, from.y)
@@ -86,7 +106,7 @@ func play(chain: Array, obj: Vector2i, obj_kind: String) -> Array:
 ## position, papier, gouttes de recharge) ; seul l'essai réussi compte pour la suite du parcours.
 func _edge(from: Vector2i, prog: Dictionary, brush: bool, to: Vector2i, rect: Rect2) -> bool:
 	var snap := _snapshot()
-	if await _run(prog, brush, to, rect):
+	if await _run_patient(snap, prog, brush, to, rect):
 		return true
 	var p: CharacterBody2D = l.player
 	first_misses.append("%s -> %s : Sépia finit en (%.1f, %.1f) avec %s" % [str(from), str(to),
@@ -99,7 +119,7 @@ func _edge(from: Vector2i, prog: Dictionary, brush: bool, to: Vector2i, rect: Re
 			break
 		tries += 1
 		await _restore(snap)
-		if await _run(alt, brush, to, rect):
+		if await _run_patient(snap, alt, brush, to, rect):
 			alternatives += 1
 			return true
 	await _restore(snap)
@@ -133,6 +153,44 @@ func _restore(snap: Dictionary) -> void:
 	await t.get_tree().physics_frame
 	await t.get_tree().physics_frame
 	_rest_paper()
+
+
+## Joue le programme ; s'il échoue parce qu'un ennemi a frappé Sépia pendant l'essai, revient au départ de l'étape,
+## attend WAIT_FRAMES images et réessaie (au plus PATIENCE fois).
+func _run_patient(snap: Dictionary, prog: Dictionary, brush: bool, to: Vector2i, rect: Rect2) -> bool:
+	for k in PATIENCE + 1:
+		_hurt = false
+		if await _run(prog, brush, to, rect):
+			return true
+		if not _hurt or k == PATIENCE:
+			return false
+		waits += 1
+		await _restore(snap)
+		for f in WAIT_FRAMES:
+			_rest_paper()
+			await t.get_tree().physics_frame
+		await _restore(snap)
+	return false
+
+
+## Se recale au milieu de la case. Un coup reçu en chemin (qui peut faire tomber Sépia d'un rebord) ne
+## compte pas pour un recalage : comme pour une étape, retour au point de départ, attente, nouvel essai.
+func _settle_patient(cell: Vector2i) -> bool:
+	l.player.hp = 99
+	var snap := _snapshot()
+	for k in PATIENCE + 1:
+		_hurt = false
+		if await _settle_on(cell) and not _hurt:
+			return true
+		if not _hurt:
+			return false
+		waits += 1
+		await _restore(snap)
+		for f in WAIT_FRAMES:
+			_rest_paper()
+			await t.get_tree().physics_frame
+		await _restore(snap)
+	return false
 
 
 ## Marche jusqu'au milieu de la case et s'arrête. Renvoie faux si Sépia n'y arrive pas.
