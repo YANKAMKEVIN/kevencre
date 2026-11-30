@@ -52,6 +52,7 @@ On compte aussi les gouttes d'encre ramassées, le temps et les chutes.
 - `scripts/` : le jeu (Player = Sépia, Stroke = Trait d'encre, Level, Boss, Hud, Title…), `scripts/ent/` : objets et ennemis.
   - `scripts/level/` : `LevelGrid` (lecture des grilles, logique pure), `LevelBuilder` (grille → nœuds), `LevelStory` (panneaux et dialogues).
   - `scripts/player/PlayerLook.gd` : apparence de Sépia (écharpe, dessin), séparée de sa physique.
+  - `scripts/boss/BossLook.gd` : apparence du Délaveur et de ses dangers (vagues, inondation) ; `scripts/hud/HudDraw.gd` : dessin des jauges du HUD. Tous deux dessinent dans des tableaux réutilisés (aucune allocation par image).
 - `levels/` : les 3 niveaux sous forme de grilles de caractères (générées par `tools/build_levels.py`).
 - `art/` : les peintures. Le terrain est peint par `tools/paint.py` à partir des niveaux ; l'écran titre, l'intro, les deux fins, les 4 ciels et les fonds en parallaxe ont été peints avec Codex (prompts dans `tools/art/prompts.json`, finition par `tools/art/finir.py`). `tools/paint.py` ne réécrit pas ces visuels Codex.
 - `audio/` : 6 musiques et 28 bruitages synthétisés par `tools/audio_synth.py`.
@@ -78,8 +79,13 @@ godot --headless --path . --fixed-fps 60 -- --unit --tests=physics   # une suite
 GODOT=godot tools/ci.sh                 # le robot joue toute la partie (écran virtuel, comme la CI)
 ```
 - `--check` : tous les scripts du projet se chargent.
-- `--unit` : `tests/unit` et `tests/integration` (sauvegarde et migrations, physique de Sépia, objets, chevalets, Délaveur, pause).
-- `--parcours` : `tests/parcours`. Un modèle de Sépia (`MoveSim`, mêmes constantes que `Player.gd`) est d'abord comparé au vrai moteur sur les mêmes entrées ; puis, pour chaque chapitre, des milliers de suites d'entrées (sauts, rebonds, Traits d'encre) sont jouées depuis le départ pour vérifier que l'autel, chaque chevalet, chaque pigment et la sortie sont atteignables.
+- `--unit` : `tests/unit` et `tests/integration` (sauvegarde et migrations, physique de Sépia, objets, chevalets, papier qui se déchire, Délaveur, pause, HUD, écrans : menus du titre au clavier, conte, fins, vrais chapitres construits depuis `levels/`).
+- `--parcours` : `tests/parcours`. Un modèle de Sépia (`MoveSim`, mêmes constantes que `Player.gd`) est d'abord comparé au vrai moteur sur les mêmes entrées ; puis, pour chaque chapitre, des milliers de suites d'entrées (sauts, rebonds, Traits d'encre) sont jouées depuis le départ pour vérifier que l'autel, chaque chevalet, chaque pigment et la sortie sont atteignables. Enfin, le chemin trouvé jusqu'à la sortie (et jusqu'à l'autel au chapitre 1) est **rejoué d'une traite par la vraie Sépia dans le vrai chapitre** (`EngineReplay.gd`) : chaque étape doit l'amener sur la case visée, sans téléportation. Les ennemis sont retirés pour ce rejeu (le modèle les ignore).
 - `tools/check_sizes.sh` : aucun script de plus de 400 lignes.
 
 La CI (`.github/workflows/tests.yml`) lance ces trois volets en parallèle et bloque si l'un échoue.
+
+## Décisions en attente (Kevin)
+- **Export web ou mobile** : le projet n'a aucun préréglage d'export (`export_presets.cfg` absent), donc ni version web, ni version téléphone. Tant que ce n'est pas décidé, il n'y a pas de commandes tactiles : le jeu se joue au clavier et à la manette, et les menus (titre, pause) ne réagissent ni à la souris ni au doigt. Si une version web ou mobile est voulue, il faudra ajouter les préréglages d'export, des boutons tactiles (courir, sauter, Trait d'encre en 8 directions, pause), des menus cliquables et une étape d'export en CI.
+- **Haut de la carte ouvert** : rien n'arrête Sépia au-dessus de la première rangée de la grille, et la caméra s'arrête au bord. Au chapitre 2, en rebondissant contre les colonnes qui touchent le haut de la carte (autour de x = 85 à 96), elle peut monter sur leur sommet et marcher au-dessus du niveau, hors de l'écran (vu dans le vrai moteur par le rejeu du parcours, avant que ces cases soient exclues ; le chapitre 1 a aussi 2 cases de ce genre). L'analyse de parcours ignore désormais ces cases, et tout reste atteignable sans elles. Fermer le haut (plafond invisible) changerait certains sauts près du bord : à décider.
+- **Protection de `main`** : à activer dans GitHub (Settings › Branches › « Require status checks ») sur les jobs de `tests.yml`, pour que la CI bloque vraiment la fusion.
