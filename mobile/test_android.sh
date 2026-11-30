@@ -27,7 +27,7 @@ plantage() {
   fi
   return 1
 }
-echec() { echo "ÉCHEC : $1"; adb logcat -d > "$OUT/logcat.txt" 2>&1 || true; adb exec-out screencap -p > "$OUT/echec.png" || true; exit 1; }
+echec() { echo "ÉCHEC : $1"; echo "--- journal du jeu (godot) ---"; adb logcat -d -s godot:* 2>/dev/null | tail -60 || true; adb logcat -d > "$OUT/logcat.txt" 2>&1 || true; adb exec-out screencap -p > "$OUT/echec.png" || true; exit 1; }
 
 adb wait-for-device
 adb install -r "$APK"
