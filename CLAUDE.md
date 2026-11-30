@@ -8,7 +8,7 @@ Jeu de plateforme 2D peint à l'aquarelle, **Godot 4.3**, GDScript. Kevin décid
 2. **Aucun script de plus de 400 lignes** (`tools/check_sizes.sh`, bloquant en CI) : on découpe en modules (`scripts/level/`, `scripts/player/`, `scripts/boss/`, `scripts/hud/`).
 3. Logique pure séparée des nœuds quand c'est possible (`SaveData`, `LevelGrid`), testée dans `tests/unit/`.
 4. Sauvegarde : toute évolution du format incrémente `SaveData.VERSION` et ajoute une étape dans `SaveData.MIGRATIONS`, avec un test. Jamais d'écrasement d'une sauvegarde plus récente.
-5. Pas d'allocation inutile dans `_process` / `_physics_process` ni dans les `_draw` appelés à chaque image (tableaux réutilisés, voir `Level._update_color`, `PlayerLook`, `BossLook`, `HudDraw`, `Crumble`).
+5. Pas d'allocation inutile dans `_process` / `_physics_process` ni dans les `_draw` appelés à chaque image (tableaux réutilisés, voir `Level._update_color`, `PlayerLook`, `BossLook`, `HudDraw`, `Crumble`, `Entity.buf`). Un objet du chapitre qui s'anime appelle `redraw_if_seen()` (pas `queue_redraw()`) : hors du champ de la caméra, il ne refait pas son dessin.
 6. Un changement de physique de Sépia (`Player.gd`) doit garder le modèle `tests/parcours/MoveSim.gd` fidèle : le volet « modèle contre moteur » de `--parcours` échoue sinon.
 7. Modifier un niveau : `tools/build_levels.py` puis `tools/paint.py` ; `--parcours` dit si le chapitre reste faisable.
 8. Commits petits, en français. Ne jamais désactiver un test pour obtenir du vert.

@@ -13,7 +13,7 @@ func _physics_process(delta: float) -> void:
 	if not used and touching(Rect2(global_position + Vector2(-50, -120), Vector2(100, 120))):
 		used = true
 		level.shrine_event(self)
-	queue_redraw()
+	redraw_if_seen()
 
 func _draw() -> void:
 	var stone := Color(0.6, 0.58, 0.55)

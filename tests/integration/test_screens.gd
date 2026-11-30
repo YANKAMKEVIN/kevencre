@@ -173,3 +173,30 @@ func test_retour_android_quitte_seulement_le_menu_principal() -> void:
 	s.mode = "help"
 	check(not s.peut_quitter(), "aide : le retour la referme")
 	s.queue_free()
+
+
+## Bogue corrigé : finir un chapitre lancé depuis le menu « Chapitres » ouvrait le suivant comme une
+## vraie partie, qui écrasait la sauvegarde (chapitre, pigments, chutes, temps) au démarrage.
+func test_rejeu_d_un_chapitre_ne_touche_pas_a_la_sauvegarde() -> void:
+	Game.new_game()
+	Game.level = 3
+	Game.deaths = 7
+	Game.pigments = {"1:5:5": 0}
+	check(Game.save_game(), "une vraie partie est sauvegardée au chapitre 3")
+	Game.new_game()   # comme le menu Chapitres
+	var l := await make_level(box(20, 16, 12), 1, true)
+	l.complete()
+	var ok := await until(func() -> bool: return Game.main.current != null and "num" in Game.main.current and Game.main.current.num == 2, 900)
+	check(ok, "la sortie mène au chapitre 2")
+	if ok:
+		check(Game.main.current.replay, "le chapitre suivant reste un rejeu")
+	var d := Game.read_save()
+	eq(d.get("level"), 3, "la sauvegarde reste au chapitre 3")
+	eq(d.get("deaths"), 7, "les chutes de la vraie partie sont gardées")
+	eq(d.get("pigments", {}).size(), 1, "le pigment trouvé est gardé")
+	await until(func() -> bool: return not Game.main.busy, 120)
+	if Game.main.current:
+		Game.main.current.queue_free()
+		Game.main.current = null
+	l.queue_free()
+	await phys(2)

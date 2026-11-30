@@ -3,6 +3,7 @@ extends "res://scripts/ent/Entity.gd"
 
 var active := false
 var paint := 0.0
+var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	super()
@@ -14,7 +15,7 @@ func _physics_process(delta: float) -> void:
 		paint = minf(1.0, paint + delta * 2.0)
 	if not active and touching(Rect2(global_position + Vector2(-30, -90), Vector2(60, 90))):
 		activate(true)
-	queue_redraw()
+	redraw_if_seen()
 
 func activate(fx := true) -> void:
 	if active:
@@ -40,8 +41,8 @@ func _draw() -> void:
 	var r := Rect2(-24, -84, 48, 50)
 	draw_rect(r, Color(0.97, 0.95, 0.9))
 	if paint > 0:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = tile.x * 31 + tile.y
+		var rng := _rng
+		rng.seed = tile.x * 31 + tile.y   # mêmes taches à chaque image
 		for k in 9:
 			var c: Color = Game.PALETTE[k % 5]
 			var p := Vector2(rng.randf_range(-16, 16), rng.randf_range(-76, -44))
