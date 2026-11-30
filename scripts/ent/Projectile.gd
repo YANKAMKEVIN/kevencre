@@ -26,7 +26,7 @@ func _physics_process(delta: float) -> void:
 			p.hurt(global_position)
 			_pop(true)
 			return
-	queue_redraw()
+	redraw_if_seen()
 
 func _pop(_hit: bool) -> void:
 	level.fx.splash(global_position, Color(0.5, 0.5, 0.55, 0.8), 8, 140, 3.0)
@@ -34,12 +34,14 @@ func _pop(_hit: bool) -> void:
 
 func _draw() -> void:
 	var a := vel.angle()
-	var pts := PackedVector2Array()
+	var pts := buf(12)
+	var ring := buf(13)
 	for i in 12:
 		var ang := TAU * i / 12.0
 		var rr := r * (1.0 + 0.5 * maxf(0, cos(ang + PI)))
-		pts.append(Vector2(cos(ang) * rr, sin(ang) * r).rotated(a))
+		pts[i] = Vector2(cos(ang) * rr, sin(ang) * r).rotated(a)
+		ring[i] = pts[i]
+	ring[12] = pts[0]
 	draw_colored_polygon(pts, Color(0.22, 0.22, 0.3, 0.95))
-	pts.append(pts[0])
-	draw_polyline(pts, Color(0.9, 0.9, 0.95, 0.8), 1.5, true)
+	draw_polyline(ring, Color(0.9, 0.9, 0.95, 0.8), 1.5, true)
 	draw_circle(Vector2(-2, -3), 2.5, Color(1, 1, 1, 0.4))

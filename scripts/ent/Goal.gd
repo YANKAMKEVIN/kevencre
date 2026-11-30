@@ -12,7 +12,7 @@ func _physics_process(delta: float) -> void:
 	if not used and touching(Rect2(global_position + Vector2(-40, -130), Vector2(80, 130))):
 		used = true
 		level.complete()
-	queue_redraw()
+	redraw_if_seen()
 
 func _draw() -> void:
 	var gold := Color(0.78, 0.6, 0.25)

@@ -38,6 +38,9 @@ var checkpoints: Array = []
 var intro_done := false
 var replay := false   # lancé depuis le menu Chapitres : ne remplace pas la sauvegarde
 var _circles := PackedVector3Array()   # réutilisé à chaque image (pas d'allocation dans _process)
+## Ce que voit la caméra, élargi de VIEW_MARGIN : les objets hors de ce rectangle ne se redessinent pas.
+var view := Rect2(-1e7, -1e7, 2e7, 2e7)
+const VIEW_MARGIN := 200.0
 
 # ------------------------------------------------------------------ construction
 func _ready() -> void:
@@ -102,6 +105,8 @@ func _physics_process(delta: float) -> void:
 	cam.global_position = cam.global_position.lerp(target, 1.0 - exp(-7.0 * delta))
 	shake_amt = move_toward(shake_amt, 0, 40 * delta)
 	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt
+	var half := get_viewport_rect().size / cam.zoom * 0.5 + Vector2(VIEW_MARGIN, VIEW_MARGIN)
+	view = Rect2(cam.get_screen_center_position() - half, half * 2.0)
 	combo_t -= delta
 	if combo_t <= 0:
 		combo = 0

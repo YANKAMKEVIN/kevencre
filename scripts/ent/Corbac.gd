@@ -1,6 +1,11 @@
 extends "res://scripts/ent/Enemy.gd"
 ## Corbac de papier gris : vole en rond et plonge sur Sépia.
 
+static var _body := PackedVector2Array([Vector2(-20, 2), Vector2(-6, -8), Vector2(12, -6), Vector2(22, -1), Vector2(12, 6), Vector2(-6, 8)])
+static var _body_ring := PackedVector2Array([Vector2(-20, 2), Vector2(-6, -8), Vector2(12, -6), Vector2(22, -1), Vector2(12, 6), Vector2(-6, 8), Vector2(-20, 2)])
+static var _beak := PackedVector2Array([Vector2(22, -3), Vector2(31, 0), Vector2(22, 2)])
+static var _tail := PackedVector2Array([Vector2(-20, 2), Vector2(-30, -4), Vector2(-28, 6)])
+
 var home := Vector2.ZERO
 var state := 0          # 0 ronde, 1 préparation, 2 plongée, 3 retour
 var timer := 0.0
@@ -48,7 +53,7 @@ func _physics_process(delta: float) -> void:
 				state = 0
 				timer = randf_range(1.6, 2.6)
 	check_player()
-	queue_redraw()
+	redraw_if_seen()
 
 func _draw() -> void:
 	var g := Color(0.5, 0.5, 0.54)
@@ -56,20 +61,20 @@ func _draw() -> void:
 	if state == 2:
 		flap = -6
 	draw_set_transform(Vector2.ZERO, 0, Vector2(facing, 1))
-	var body := PackedVector2Array([Vector2(-20, 2), Vector2(-6, -8), Vector2(12, -6), Vector2(22, -1), Vector2(12, 6), Vector2(-6, 8)])
-	draw_colored_polygon(body, g)
-	body.append(body[0])
-	draw_polyline(body, g.darkened(0.5), 2.0, true)
+	draw_colored_polygon(_body, g)
+	draw_polyline(_body_ring, g.darkened(0.5), 2.0, true)
 	var apex := Vector2(-6, -6 - (10.0 + flap))
 	if absf(apex.y + 4) > 2.0:
-		var wing := PackedVector2Array([Vector2(-8, -4), Vector2(10, -4), apex])
+		var wing := buf(3)
+		var ring := buf(4)
+		wing[0] = Vector2(-8, -4); wing[1] = Vector2(10, -4); wing[2] = apex
+		ring[0] = wing[0]; ring[1] = wing[1]; ring[2] = apex; ring[3] = wing[0]
 		draw_colored_polygon(wing, g.lightened(0.15))
-		wing.append(wing[0])
-		draw_polyline(wing, g.darkened(0.5), 1.5, true)
+		draw_polyline(ring, g.darkened(0.5), 1.5, true)
 	else:
 		draw_line(Vector2(-8, -4), Vector2(10, -4), g.darkened(0.3), 3.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(22, -3), Vector2(31, 0), Vector2(22, 2)]), Color(0.75, 0.65, 0.4))
+	draw_colored_polygon(_beak, Color(0.75, 0.65, 0.4))
 	draw_circle(Vector2(13, -2), 2.4, Color(0.95, 0.95, 0.9))
 	draw_circle(Vector2(13.6, -2), 1.2, Color(0.1, 0.1, 0.12))
-	draw_colored_polygon(PackedVector2Array([Vector2(-20, 2), Vector2(-30, -4), Vector2(-28, 6)]), g.darkened(0.2))
+	draw_colored_polygon(_tail, g.darkened(0.2))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)

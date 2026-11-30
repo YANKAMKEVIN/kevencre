@@ -24,7 +24,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		global_position.x = nx
 	check_player()
-	queue_redraw()
+	redraw_if_seen()
 
 func _draw() -> void:
 	var g := Color(0.55, 0.55, 0.58)
