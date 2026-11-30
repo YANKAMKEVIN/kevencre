@@ -6,7 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APK="${1:?chemin de l'APK}"
-V="${2:-$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)}"
+V_PROJET=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+V="${2:-$V_PROJET}"
 PKG=dev.kevin.kevencre
 OUT=ci-out/android
 mkdir -p "$OUT"
