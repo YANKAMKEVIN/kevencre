@@ -30,6 +30,9 @@ plantage() {
 echec() { echo "ÉCHEC : $1"; echo "--- journal du jeu (godot) ---"; adb logcat -d -s godot:* 2>/dev/null | tail -60 || true; adb logcat -d > "$OUT/logcat.txt" 2>&1 || true; adb exec-out screencap -p > "$OUT/echec.png" || true; exit 1; }
 
 adb wait-for-device
+# L'avertissement « plein écran immersif » d'Android (fenêtre ImmersiveModeConfirmation, à valider
+# une fois par l'utilisateur) prend sinon le focus et avale le bouton retour pendant l'essai.
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb install -r "$APK"
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
