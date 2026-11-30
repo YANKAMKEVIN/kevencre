@@ -27,16 +27,35 @@ plantage() {
   fi
   return 1
 }
-echec() { echo "ÉCHEC : $1"; echo "--- journal du jeu (godot) ---"; adb logcat -d -s godot:* 2>/dev/null | tail -60 || true; adb logcat -d > "$OUT/logcat.txt" 2>&1 || true; adb exec-out screencap -p > "$OUT/echec.png" || true; exit 1; }
+cycle() {   # ce qu'Android a fait de l'activité du jeu (création, relance, rotation, focus)
+  adb logcat -d 2>/dev/null | grep -E "ActivityTaskManager|ActivityManager|WindowManager|GodotApp|Displayed" | grep -E "$PKG|GodotApp" | head -40 || true
+}
+echec() { echo "ÉCHEC : $1"; echo "--- cycle de l'activité ---"; cycle; echo "--- journal du jeu (godot, début et fin) ---"; adb logcat -d -s godot:* 2>/dev/null | head -30 || true; echo "…"; adb logcat -d -s godot:* 2>/dev/null | tail -30 || true; adb logcat -d > "$OUT/logcat.txt" 2>&1 || true; adb exec-out screencap -p > "$OUT/echec.png" || true; exit 1; }
 
 adb wait-for-device
 # L'avertissement « plein écran immersif » d'Android (fenêtre ImmersiveModeConfirmation, à valider
 # une fois par l'utilisateur) prend sinon le focus et avale le bouton retour pendant l'essai.
 adb shell settings put secure immersive_mode_confirmations confirmed || true
+# Écran allumé et déverrouillé avant le lancement : l'écran de verrouillage (en portrait) ferait
+# sinon tourner le jeu (en paysage) pendant son démarrage.
+adb shell svc power stayon true || true
+adb shell wm dismiss-keyguard || true
+adb shell input keyevent KEYCODE_WAKEUP || true
 adb install -r "$APK"
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
-attendre 240 "KEVENCRE natif prêt v$V" || echec "le jeu n'a pas annoncé « natif prêt v$V » en 4 min"
+if ! attendre 150 "KEVENCRE natif prêt v$V"; then
+  # Premier lancement bloqué (vu une fois sur l'émulateur de la CI, moteur initialisé deux fois) :
+  # on le signale, on garde le diagnostic, puis une seule relance à froid doit réussir.
+  echo "AVERTISSEMENT : premier lancement sans « natif prêt » en 150 s ; cycle de l'activité :"
+  cycle
+  adb logcat -d > "$OUT/logcat-premier-lancement.txt" 2>&1 || true
+  adb exec-out screencap -p > "$OUT/premier-lancement.png" || true
+  adb shell am force-stop "$PKG"
+  adb logcat -c
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+  attendre 150 "KEVENCRE natif prêt v$V" || echec "le jeu n'a pas annoncé « natif prêt v$V » (deux lancements à froid)"
+fi
 echo "OK lancement : natif prêt v$V"
 sleep 8
 adb exec-out screencap -p > "$OUT/titre.png"
