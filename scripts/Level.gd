@@ -281,7 +281,7 @@ func complete() -> void:
 	fx.burst(player.global_position + Vector2(0, -60), 60)
 	await get_tree().create_timer(2.4).timeout
 	Game.checkpoint.erase(num)
-	Game.main.goto("level", num + 1)
+	Game.main.goto("level", num + 1, replay)   # un rejeu (menu Chapitres) reste un rejeu jusqu'au bout
 
 # ------------------------------------------------------------------ boss
 func _start_boss() -> void:
