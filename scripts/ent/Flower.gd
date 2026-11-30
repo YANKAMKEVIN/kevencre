@@ -18,7 +18,7 @@ func _physics_process(delta: float) -> void:
 		squish = 1.0
 		Game.sfx("boing", -2, randf_range(0.95, 1.05))
 		level.fx.splash(global_position + Vector2(0, -20), col, 12, 240, 4.0)
-	queue_redraw()
+	redraw_if_seen()
 
 func _draw() -> void:
 	var s := 1.0 - squish * 0.45

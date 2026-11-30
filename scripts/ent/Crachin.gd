@@ -28,7 +28,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		swell = maxf(0, swell - delta)
 	check_player()
-	queue_redraw()
+	redraw_if_seen()
 
 func _draw() -> void:
 	var g := Color(0.52, 0.53, 0.57)

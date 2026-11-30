@@ -5,7 +5,8 @@ extends "res://tests/TestCase.gd"
 ## 2. Atteignabilité : pour chaque chapitre, depuis le départ, MoveSim doit atteindre l'autel (sans le pinceau
 ##    au chapitre 1), chaque chevalet, chaque pigment et la sortie. Les gouttes inatteignables sont listées.
 ## 3. Rejeu dans le vrai moteur : le chemin trouvé jusqu'à la sortie (et jusqu'à l'autel au chapitre 1)
-##    est joué d'une traite par la vraie Sépia dans le vrai chapitre (voir EngineReplay.gd).
+##    est joué d'une traite par la vraie Sépia dans le vrai chapitre (voir EngineReplay.gd),
+##    une fois sans les ennemis, une fois avec eux.
 ## Code de sortie 1 au moindre échec.
 
 const Reachability := preload("res://tests/parcours/Reachability.gd")
@@ -160,7 +161,9 @@ func reach_level(n: int) -> void:
 		("" if missing.is_empty() else " (hors de portée du modèle : %s)" % str(missing))])
 	print("      %d cases atteintes, %d programmes joués, %.1f s" % [reached.size(), r.programs_run, (Time.get_ticks_msec() - t0) / 1000.0])
 	if r.touched_by.has(goal[0]) and (n != 1 or r.touched_by.has(shrines[0])):
-		await replay_level(n, grid, r, goal[0], shrines[0] if n == 1 else Vector2i(-1, -1))
+		var shrine := shrines[0] if n == 1 else Vector2i(-1, -1)
+		await replay_level(n, grid, r, goal[0], shrine, false)
+		await replay_level(n, grid, r, goal[0], shrine, true)
 	if verbose and r.touched.has(goal[0]):
 		var near_goal: Vector2i = reached.keys().reduce(func(a: Vector2i, b: Vector2i) -> Vector2i:
 			return a if a.distance_to(goal[0]) < b.distance_to(goal[0]) else b)
@@ -177,15 +180,20 @@ static func chain_to(r: Reachability, obj: Vector2i) -> Array:
 	return out
 
 
-func replay_level(n: int, grid: Array, r: Reachability, goal: Vector2i, shrine: Vector2i) -> void:
+## Rejoue le chemin dans le vrai chapitre, sans les ennemis puis (enemies) avec eux.
+## Le hasard est fixé (même départ des ennemis à chaque lancement).
+func replay_level(n: int, grid: Array, r: Reachability, goal: Vector2i, shrine: Vector2i, enemies: bool) -> void:
 	var t0 := Time.get_ticks_msec()
+	var tag := "moteur, avec les ennemis" if enemies else "moteur"
+	seed(1000 + n)
+	Game.checkpoint.erase(n)   # sinon Sépia partirait du dernier chevalet touché au rejeu précédent
 	var l := await make_level(grid, n)
 	Game.has_brush = false
-	var rep := EngineReplay.new(self, l, r)
+	var rep := EngineReplay.new(self, l, r, enemies)
 	await phys(2)
 	if shrine.x >= 0:
 		var ok_s := await _replay_to(rep, grid, chain_to(r, shrine), shrine, "K", false)
-		check(ok_s, "moteur : l'autel est atteint sans le Trait d'encre en %d étapes" % rep.edges_ok)
+		check(ok_s, "%s : l'autel est atteint sans le Trait d'encre en %d étapes" % [tag, rep.edges_ok])
 		await until(func() -> bool: return l.player.is_on_floor(), 120)
 	var chain := chain_to(r, goal)
 	if shrine.x >= 0:
@@ -198,10 +206,12 @@ func replay_level(n: int, grid: Array, r: Reachability, goal: Vector2i, shrine: 
 			chain = chain_to(r2, goal)
 	var before := rep.edges_ok
 	var ok := await _replay_to(rep, grid, chain, goal, "G", true)
-	check(ok, "moteur : la sortie est atteinte en %d étapes%s" % [rep.edges_ok - before, _fails(rep)])
-	check(rep.recalages == 0, "moteur : parcours d'une traite, sans téléportation (%d recalage(s) : %s)" % [rep.recalages, ", ".join(rep.recalage_at)])
-	print("      rejeu : %d étapes jouées, %d avec une autre suite d'entrées que celle de l'analyse, %d détour(s), %.1f s" % [
-		rep.edges_ok, rep.alternatives, rep.dead_ends.size(), (Time.get_ticks_msec() - t0) / 1000.0])
+	check(ok, "%s : la sortie est atteinte en %d étapes%s" % [tag, rep.edges_ok - before, _fails(rep)])
+	check(rep.recalages == 0, "%s : parcours d'une traite, sans téléportation (%d recalage(s) : %s)" % [tag, rep.recalages, ", ".join(rep.recalage_at)])
+	print("      rejeu%s : %d étapes jouées, %d avec une autre suite d'entrées que celle de l'analyse, %d détour(s)%s, %.1f s" % [
+		" avec les ennemis" if enemies else "", rep.edges_ok, rep.alternatives, rep.dead_ends.size(),
+		(", %d coup(s) reçu(s), %d étape(s) réessayée(s) après un coup" % [rep.hits, rep.waits]) if enemies else "",
+		(Time.get_ticks_msec() - t0) / 1000.0])
 	for m in rep.first_misses:
 		print("      programme non reproduit : ", m)
 	for m in rep.dead_ends:

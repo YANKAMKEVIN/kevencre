@@ -18,7 +18,7 @@ func _physics_process(delta: float) -> void:
 		pl().hp = Game.max_hp()
 		level.on_pigment(info, index)
 		queue_free()
-	queue_redraw()
+	redraw_if_seen()
 
 func _draw() -> void:
 	var c: Color = Game.PALETTE[index]

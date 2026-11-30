@@ -1,4 +1,4 @@
-# Kevencre · v1.1.0 · la dernière goutte d'encre
+# Kevencre · v1.1.2 · la dernière goutte d'encre
 
 Un jeu de plateforme 2D original, peint à l'aquarelle, fait avec **Godot 4.3**.
 Tranche jouable : 3 chapitres + le combat contre le Délaveur, environ 15 minutes.
@@ -80,7 +80,7 @@ GODOT=godot tools/ci.sh                 # le robot joue toute la partie (écran 
 ```
 - `--check` : tous les scripts du projet se chargent.
 - `--unit` : `tests/unit` et `tests/integration` (sauvegarde et migrations, physique de Sépia, objets, chevalets, papier qui se déchire, Délaveur, pause, HUD, écrans : menus du titre au clavier, conte, fins, vrais chapitres construits depuis `levels/`).
-- `--parcours` : `tests/parcours`. Un modèle de Sépia (`MoveSim`, mêmes constantes que `Player.gd`) est d'abord comparé au vrai moteur sur les mêmes entrées ; puis, pour chaque chapitre, des milliers de suites d'entrées (sauts, rebonds, Traits d'encre) sont jouées depuis le départ pour vérifier que l'autel, chaque chevalet, chaque pigment et la sortie sont atteignables. Enfin, le chemin trouvé jusqu'à la sortie (et jusqu'à l'autel au chapitre 1) est **rejoué d'une traite par la vraie Sépia dans le vrai chapitre** (`EngineReplay.gd`) : chaque étape doit l'amener sur la case visée, sans téléportation. Les ennemis sont retirés pour ce rejeu (le modèle les ignore).
+- `--parcours` : `tests/parcours`. Un modèle de Sépia (`MoveSim`, mêmes constantes que `Player.gd`) est d'abord comparé au vrai moteur sur les mêmes entrées ; puis, pour chaque chapitre, des milliers de suites d'entrées (sauts, rebonds, Traits d'encre) sont jouées depuis le départ pour vérifier que l'autel, chaque chevalet, chaque pigment et la sortie sont atteignables. Enfin, le chemin trouvé jusqu'à la sortie (et jusqu'à l'autel au chapitre 1) est **rejoué d'une traite par la vraie Sépia dans le vrai chapitre** (`EngineReplay.gd`) : chaque étape doit l'amener sur la case visée, sans téléportation. Ce rejeu est fait deux fois : sans les ennemis (le modèle les ignore), puis avec eux (hasard fixé) : Sépia ne peut pas mourir, mais un coup la repousse ; elle revient alors au début de l'étape, attend une demi-seconde que l'ennemi passe et réessaie. Le journal donne le nombre de coups reçus et d'étapes réessayées ; le test échoue si un ennemi barre le chemin pour de bon. Le modèle lui-même est en deux fichiers : `MoveSim.gd` (Sépia, image par image) et `SimWorld.gd` (grille, collisions, traits d'encre).
 - `tools/check_sizes.sh` : aucun script de plus de 400 lignes.
 
 La CI (`.github/workflows/tests.yml`) lance ces trois volets en parallèle et bloque si l'un échoue.

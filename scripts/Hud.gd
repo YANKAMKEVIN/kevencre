@@ -194,6 +194,13 @@ func toast(title: String, text: String, col := Color(0.2, 0.2, 0.3)) -> void:
 	tw.tween_property(toast_box, "modulate:a", 0.0, 0.6)
 
 func say(lines: Array) -> void:
+	# Pause ouverte juste avant (pendant le court délai qui précède l'autel, l'arrivée ou la chute du
+	# Délaveur) : le dialogue attend que le joueur reprenne, sinon il s'afficherait par-dessus le menu
+	# et sa fin relancerait le jeu avec le menu pause encore affiché.
+	while paused and is_inside_tree():
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	dlg_lines = lines
 	dlg_i = 0
 	dlg_active = true

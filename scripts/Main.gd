@@ -21,7 +21,9 @@ func _ready() -> void:
 		var bad := 0
 		var files := scripts_in("res://")
 		for f in files:
-			if load(f) == null:
+			var sc: Variant = load(f)
+			# un script mal écrit se charge quand même (ressource non nulle) : can_instantiate() le dit invalide
+			if sc == null or (sc is GDScript and not sc.can_instantiate()):
 				print("ECHEC ", f)
 				bad += 1
 		print("CHECK FINI : %d script(s), %d en erreur" % [files.size(), bad])
