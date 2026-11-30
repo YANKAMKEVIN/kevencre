@@ -90,7 +90,13 @@ func _ready() -> void:
 	hl.add_theme_font_size_override("font_size", 21)
 	hl.add_theme_color_override("font_color", Game.INK)
 	hl.text = "Courir : ← → ou A / D (Q sur clavier AZERTY)   ·   manette : croix ou stick\nSauter : Espace, C ou K   ·   manette : A\n   (maintenir pour sauter plus haut, sauter contre un mur pour rebondir)\nTrait d'encre : X, J ou Maj + direction   ·   manette : X ou RB\n   (8 directions, ton trait devient une plateforme un instant)\nPasser les dialogues : Espace ou Entrée\nPause : Échap ou P\n\nAstuce : le Trait d'encre se recharge en touchant le vrai sol,\nles fleurs-ressorts et les gouttes rouges.  Repeindre une Tache aussi !"
+	if TouchControls.voulues():
+		hl.text += "\n\nAu doigt : flèches à gauche, saut, Trait d'encre (»») et action (◎) à droite, pause en haut au milieu ;\ntouche un choix pour le valider, touche ce panneau pour le fermer."
 	help.add_child(hl)
+	help.mouse_filter = Control.MOUSE_FILTER_STOP
+	help.gui_input.connect(func(ev: InputEvent) -> void:
+		if mode == "help" and TouchControls.tape(ev):
+			_fermer_aide())
 	help.visible = false
 	add_child(help)
 	var ver := Label.new()
@@ -106,7 +112,9 @@ func _ready() -> void:
 		motes.append([Vector2(randf() * 1400, randf() * 800), randf_range(10, 40), randi() % 5, randf() * TAU])
 
 func _main_items() -> Array:
-	return (["Continuer"] if not Game.read_save().is_empty() else []) + items
+	# Téléphone : pas de « Quitter » (on quitte par le système ; iOS interdit qu'une appli se ferme seule).
+	var base := items.filter(func(s): return s != "Quitter") if OS.has_feature("mobile") else items
+	return (["Continuer"] if not Game.read_save().is_empty() else []) + base
 
 func _build() -> void:
 	for c in menu.get_children():
@@ -118,6 +126,10 @@ func _build() -> void:
 		l.text = s
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 30 if mode == "main" else 25)
+		l.custom_minimum_size = Vector2(0, 50)   # cible au doigt
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_STOP
+		l.gui_input.connect(_tap.bind(labels.size()))
 		menu.add_child(l)
 		labels.append(l)
 	sel = 0
@@ -141,12 +153,7 @@ func _process(delta: float) -> void:
 			c.queue_redraw()
 	if mode == "help":
 		if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_cancel"):
-			help.visible = false
-			menu_panel.visible = true
-			mode = "main"
-			_build()
-			sel = maxi(0, _main_items().find("Commandes"))   # avec « Continuer » en tête, ce n'est plus le 3e
-			_refresh()
+			_fermer_aide()
 		return
 	if Input.is_action_just_pressed("move_down") or Input.is_action_just_pressed("ui_down"):
 		sel = (sel + 1) % labels.size()
@@ -162,6 +169,26 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("pause") and mode == "chapters":
 		mode = "main"
 		_build()
+
+## Retour d'Android sur le menu principal : l'appli se ferme (ailleurs, le retour revient en arrière).
+func peut_quitter() -> bool:
+	return mode == "main"
+
+func _fermer_aide() -> void:
+	help.visible = false
+	menu_panel.visible = true
+	mode = "main"
+	_build()
+	sel = maxi(0, _main_items().find("Commandes"))   # avec « Continuer » en tête, ce n'est plus le 3e
+	_refresh()
+
+## Au doigt (ou à la souris) : toucher un choix le sélectionne et le valide.
+func _tap(ev: InputEvent, i: int) -> void:
+	if mode != "help" and TouchControls.tape(ev) and i < labels.size():
+		sel = i
+		_refresh()
+		Game.sfx("confirm", -4)
+		_choose()
 
 func _choose() -> void:
 	if mode == "main":

@@ -164,6 +164,17 @@ func test_chapitre_du_delaveur() -> void:
 	await phys(2)
 
 
+## Retour d'Android : il ne ferme l'appli que depuis le menu principal du titre.
+func test_retour_android_quitte_seulement_le_menu_principal() -> void:
+	var s := await _title()
+	check(s.peut_quitter(), "menu principal : le retour quitte l'appli")
+	s.mode = "chapters"
+	check(not s.peut_quitter(), "choix des chapitres : le retour revient au menu")
+	s.mode = "help"
+	check(not s.peut_quitter(), "aide : le retour la referme")
+	s.queue_free()
+
+
 ## Bogue corrigé : finir un chapitre lancé depuis le menu « Chapitres » ouvrait le suivant comme une
 ## vraie partie, qui écrasait la sauvegarde (chapitre, pigments, chutes, temps) au démarrage.
 func test_rejeu_d_un_chapitre_ne_touche_pas_a_la_sauvegarde() -> void:
