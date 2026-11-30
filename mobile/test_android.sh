@@ -64,8 +64,15 @@ adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 attendre 180 "KEVENCRE natif prêt v$V" || echec "relance impossible"
 sleep 8
-adb shell input keyevent KEYCODE_BACK
-attendre 30 "KEVENCRE retour : quitte" || echec "le bouton retour n'est pas arrivé au jeu (menu titre)"
+# Le premier retour peut être pris par Android (avertissement du plein écran immersif) : jusqu'à 3 essais.
+echo "Premier plan : $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+recu=0
+for essai in 1 2 3; do
+  adb shell input keyevent KEYCODE_BACK
+  if attendre 10 "KEVENCRE retour : quitte"; then recu=1; break; fi
+  echo "retour n°$essai non reçu ; premier plan : $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+done
+[ $recu = 1 ] || echec "le bouton retour n'est pas arrivé au jeu (menu titre)"
 sleep 4
 # Android garde parfois le processus en cache après la fermeture : on vérifie que l'appli n'est plus au premier plan.
 if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "$PKG"; then
