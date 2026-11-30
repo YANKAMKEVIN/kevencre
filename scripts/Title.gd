@@ -145,7 +145,7 @@ func _process(delta: float) -> void:
 			menu_panel.visible = true
 			mode = "main"
 			_build()
-			sel = 2
+			sel = maxi(0, _main_items().find("Commandes"))   # avec « Continuer » en tête, ce n'est plus le 3e
 			_refresh()
 		return
 	if Input.is_action_just_pressed("move_down") or Input.is_action_just_pressed("ui_down"):

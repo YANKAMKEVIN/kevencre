@@ -18,10 +18,14 @@ var sim: MoveSim
 var W := 0
 var H := 0
 var programs_run := 0
-## Case de départ de chaque case atteinte (pour reconstruire un chemin) : Vector2i -> [Vector2i, programme]
+## Case de départ de chaque case atteinte (pour reconstruire un chemin) : Vector2i -> [Vector2i, programme, pinceau]
 var came_from := {}
 ## Cases d'objets touchées : Vector2i -> true
 var touched := {}
+## Premier programme qui a touché chaque objet : Vector2i -> [case de départ, programme, pinceau]
+var touched_by := {}
+## Étapes interdites [case, case suivante] -> true : le rejeu dans le moteur n'a pas pu les reproduire.
+var banned := {}
 var _targets := {}       # Vector2i -> Rect2 de contact (mêmes rectangles que les entités)
 var _near := {}          # case -> objets dont le rectangle de contact la recouvre (Array de Vector2i)
 
@@ -56,7 +60,11 @@ static func contact_rect(c: String, cell: Vector2i) -> Rect2:
 
 
 ## Case où l'on peut se tenir : vide (ou objet), pas de ronces, et un sol juste dessous.
+## Pas au-dessus du haut de la carte : Sépia y serait hors de l'écran (la caméra s'arrête au bord),
+## ce n'est pas un chemin prévu (voir README, « Décisions en attente »).
 func standable(x: int, y: int) -> bool:
+	if y < 0:
+		return false
 	var c := sim.code(x, y)
 	if c == MoveSim.SOLID or c == MoveSim.THORNS:
 		return false
@@ -107,8 +115,7 @@ func run_program(start: Vector2i, prog: Dictionary, brush: bool) -> Array[Vector
 		s.step(inp[0], inp[1], inp[2], inp[3], inp[4])
 		_note_touches(hits)
 		if s.dead:
-			for h in hits:
-				touched[h] = true
+			_mark(hits, start, prog, brush)
 			return []
 		if s.on_floor and not s.on_stroke:
 			var cell := cell_at(s.pos)
@@ -116,9 +123,35 @@ func run_program(start: Vector2i, prog: Dictionary, brush: bool) -> Array[Vector
 				stood.append(cell)
 		if drv.finished(f, s.on_floor, s.on_stroke, s.vel.x):
 			break
-	for h in hits:
-		touched[h] = true
+	_mark(hits, start, prog, brush)
 	return stood
+
+
+func _mark(hits: Array[Vector2i], start: Vector2i, prog: Dictionary, brush: bool) -> void:
+	for h in hits:
+		if not touched.has(h):
+			touched[h] = true
+			touched_by[h] = [start, prog, brush]
+
+
+## Le programme mène-t-il, dans le modèle, de start à la case to (ou au contact du rectangle rect s'il a une aire) ?
+## Sans effet sur l'analyse (touched, came_from) : sert à chercher une autre suite d'entrées pour le rejeu.
+func reaches(start: Vector2i, prog: Dictionary, brush: bool, to: Vector2i, rect: Rect2) -> bool:
+	var s := sim
+	s.reset(foot_of(start), brush)
+	var drv := Driver.new(prog)
+	for f in drv.max_frames:
+		var inp := drv.inputs(f, s.on_floor, s.on_stroke, s.wall_dir, s.wall_coyote, s.vel.y, s.can_dash)
+		s.step(inp[0], inp[1], inp[2], inp[3], inp[4])
+		if rect.has_area() and rect.intersects(s.aabb_at(s.pos)):
+			return true
+		if s.dead:
+			return false
+		if not rect.has_area() and s.on_floor and not s.on_stroke and cell_at(s.pos) == to:
+			return true
+		if drv.finished(f, s.on_floor, s.on_stroke, s.vel.x):
+			return false
+	return false
 
 
 ## Case où se tient Sépia, pieds en p (si elle déborde d'un bord, la case du sol qui la porte).
@@ -161,14 +194,14 @@ func explore(starts: Array, brush: bool, stop_when: Array = []) -> Dictionary:
 		head += 1
 		for prog in progs:
 			for nxt in run_program(cell, prog, brush):
-				if not seen.has(nxt):
+				if not seen.has(nxt) and not banned.has([cell, nxt]):
 					seen[nxt] = true
-					came_from[nxt] = [cell, prog]
+					came_from[nxt] = [cell, prog, brush]
 					queue.append(nxt)
 	return seen
 
 
-## Chemin (liste de [case, programme]) qui mène du départ à la case cell, d'après came_from.
+## Chemin (liste de [case, programme, pinceau]) qui mène du départ à la case cell, d'après came_from.
 func path_to(cell: Vector2i) -> Array:
 	var out: Array = []
 	var c := cell

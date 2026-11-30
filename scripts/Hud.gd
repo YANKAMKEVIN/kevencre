@@ -1,5 +1,9 @@
 extends CanvasLayer
 ## Interface : vies, Trait d'encre, gouttes, panneaux, dialogues, pause.
+## Le dessin des jauges est dans hud/HudDraw.gd.
+
+const HudDraw := preload("res://scripts/hud/HudDraw.gd")
+const PAUSE_ITEMS := ["Reprendre", "Revenir au chevalet", "Écran titre"]
 
 signal dialogue_done
 
@@ -26,11 +30,19 @@ var paused := false
 var t := 0.0
 var cinzel: Font
 var shown_hp := 5.0
+# dessin (HudDraw) : police, tableaux réutilisés, texte des gouttes refait quand il change
+var nunito: Font
+var heart_pts := PackedVector2Array()
+var heart_ring := PackedVector2Array()
+var tip_pts := PackedVector2Array()
+var drops_shown := -1
+var drops_text := ""
 
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	cinzel = load("res://fonts/Cinzel.ttf")
+	HudDraw.init(self)
 	ctl = Control.new()
 	ctl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,7 +112,7 @@ func _ready() -> void:
 	pt.text = "Pause"
 	pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(pt)
-	for s in ["Reprendre", "Revenir au chevalet", "Écran titre"]:
+	for s in PAUSE_ITEMS:
 		var l := _label(24)
 		l.text = s
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -225,9 +237,11 @@ func _process(delta: float) -> void:
 	elif paused:
 		if Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("ui_up"):
 			pause_i = (pause_i + 2) % 3
+			_refresh_pause()
 			Game.sfx("blip", -10)
 		if Input.is_action_just_pressed("move_down") or Input.is_action_just_pressed("ui_down"):
 			pause_i = (pause_i + 1) % 3
+			_refresh_pause()
 			Game.sfx("blip", -10)
 		if Input.is_action_just_pressed("pause"):
 			_set_pause(false)
@@ -243,9 +257,6 @@ func _process(delta: float) -> void:
 					_set_pause(false)
 					Game.timing = false
 					Game.main.goto("title")
-		for i in 3:
-			pause_btns[i].add_theme_color_override("font_color", Color(0.75, 0.22, 0.2) if i == pause_i else Color(0.17, 0.15, 0.25))
-			pause_btns[i].text = ("›  " if i == pause_i else "") + ["Reprendre", "Revenir au chevalet", "Écran titre"][i]
 	elif Input.is_action_just_pressed("pause") and not level.finished:
 		_set_pause(true)
 	ctl.queue_redraw()
@@ -262,76 +273,15 @@ func _set_pause(on: bool) -> void:
 	paused = on
 	pause_box.visible = on
 	pause_i = 0
+	_refresh_pause()
 	get_tree().paused = on
 	Game.sfx("blip", -8, 0.8 if on else 1.1)
 
+## Choix du menu pause : le texte n'est refait que quand la sélection change (pas à chaque image).
+func _refresh_pause() -> void:
+	for i in 3:
+		pause_btns[i].add_theme_color_override("font_color", Color(0.75, 0.22, 0.2) if i == pause_i else Color(0.17, 0.15, 0.25))
+		pause_btns[i].text = ("›  " if i == pause_i else "") + PAUSE_ITEMS[i]
+
 func _draw_hud() -> void:
-	var p: Variant = level.player
-	if p == null:
-		return
-	shown_hp = lerpf(shown_hp, p.hp, 0.3)
-	var mh := Game.max_hp()
-	for i in mh:
-		var c := Vector2(40 + i * 38, 42)
-		var full: bool = i < p.hp
-		var pts := PackedVector2Array()
-		for k in 16:
-			var a := TAU * k / 16.0
-			var r := 13.0 + sin(a * 3 + i) * 1.5
-			if k == 12:
-				pts.append(c + Vector2(0, -20))
-			else:
-				pts.append(c + Vector2(cos(a) * r, sin(a) * r * 1.05) + Vector2(0, 3))
-		if full:
-			var wob := sin(t * 3 + i) * 1.0
-			for k in pts.size():
-				pts[k].y += wob
-			ctl.draw_colored_polygon(pts, Game.INK)
-			ctl.draw_circle(c + Vector2(-4, 0), 3.5, Color(1, 1, 1, 0.3))
-		else:
-			pts.append(pts[0])
-			ctl.draw_polyline(pts, Color(Game.INK, 0.45), 2.0, true)
-	# Trait d'encre
-	if Game.has_brush:
-		var bc := Vector2(40, 88)
-		var col: Color = Color(0.86, 0.25, 0.22) if p.can_dash else Color(0.6, 0.58, 0.62)
-		ctl.draw_line(bc + Vector2(-12, 10), bc + Vector2(14, -10), col.darkened(0.3), 10.0, true)
-		ctl.draw_line(bc + Vector2(-12, 10), bc + Vector2(14, -10), col, 6.0, true)
-		ctl.draw_circle(bc + Vector2(14, -10), 5, col)
-		var fn: Font = load("res://fonts/Nunito.ttf")
-		# contour papier : le libellé reste lisible sur un ciel clair comme sur une falaise sombre
-		ctl.draw_string_outline(fn, bc + Vector2(26, 7), "Trait d'encre", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(Game.PAPER, 0.85))
-		ctl.draw_string(fn, bc + Vector2(26, 7), "Trait d'encre", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Game.INK, 0.95 if p.can_dash else 0.5))
-	# barre de vie du Délaveur
-	var b: Variant = level.boss
-	if b and b.started and not b.dead:
-		var vs0 := ctl.size
-		var bw := 420.0
-		var bx := vs0.x / 2 - bw / 2
-		var f0: Font = load("res://fonts/Cinzel.ttf")
-		ctl.draw_string(f0, Vector2(bx, vs0.y - 46), "Le Délaveur", HORIZONTAL_ALIGNMENT_CENTER, bw, 22, Color(0.97, 0.94, 0.87))
-		for i in 9:
-			var r := Rect2(bx + i * (bw / 9) + 2, vs0.y - 36, bw / 9 - 4, 16)
-			ctl.draw_rect(r, Color(0.2, 0.2, 0.26, 0.85))
-			if i < b.hp:
-				ctl.draw_rect(r.grow(-2), Color(0.62, 0.62, 0.68))
-			else:
-				ctl.draw_rect(r.grow(-2), Game.PALETTE[i % 5])
-	# gouttes et pigments (en haut à droite)
-	var vs := ctl.size
-	var f: Font = load("res://fonts/Nunito.ttf")
-	var dp := Vector2(vs.x - 180, 46)
-	ctl.draw_circle(dp, 9, Game.PALETTE[1])
-	ctl.draw_colored_polygon(PackedVector2Array([dp + Vector2(-6, -4), dp + Vector2(0, -18), dp + Vector2(6, -4)]), Game.PALETTE[1])
-	ctl.draw_string(f, dp + Vector2(18, 8), "%d" % Game.drops, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Game.INK)
-	for i in 5:
-		var have := false
-		for k in Game.pigments.keys():
-			if Game.pigments[k] == i:
-				have = true
-		var pc := Vector2(vs.x - 160 + i * 26, 84)
-		if have:
-			ctl.draw_circle(pc, 9, Game.PALETTE[i])
-			ctl.draw_arc(pc, 9, 0, TAU, 16, Game.PALETTE[i].darkened(0.4), 1.5, true)
-		else:
-			ctl.draw_arc(pc, 8, 0, TAU, 16, Color(Game.INK, 0.3), 1.5, true)
+	HudDraw.draw(self)

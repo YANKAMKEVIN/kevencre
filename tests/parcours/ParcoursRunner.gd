@@ -4,14 +4,18 @@ extends "res://tests/TestCase.gd"
 ##    de Godot) et par MoveSim ; hauteurs et points d'arrivée doivent concorder, sinon l'analyse ne vaut rien.
 ## 2. Atteignabilité : pour chaque chapitre, depuis le départ, MoveSim doit atteindre l'autel (sans le pinceau
 ##    au chapitre 1), chaque chevalet, chaque pigment et la sortie. Les gouttes inatteignables sont listées.
+## 3. Rejeu dans le vrai moteur : le chemin trouvé jusqu'à la sortie (et jusqu'à l'autel au chapitre 1)
+##    est joué d'une traite par la vraie Sépia dans le vrai chapitre (voir EngineReplay.gd).
 ## Code de sortie 1 au moindre échec.
 
 const Reachability := preload("res://tests/parcours/Reachability.gd")
 const MoveSim := preload("res://tests/parcours/MoveSim.gd")
 const Driver := preload("res://tests/parcours/Driver.gd")
+const EngineReplay := preload("res://tests/parcours/EngineReplay.gd")
 const LevelGrid := preload("res://scripts/level/LevelGrid.gd")
 const TOL_X := 0.5     # cases
 const TOL_Y := 0.3
+const MAX_DETOURS := 4
 
 var verbose := false
 
@@ -33,7 +37,7 @@ func _ready() -> void:
 	for n in [1, 2, 3]:
 		if only == "" or only == str(n):
 			current = "chapitre %d" % n
-			reach_level(n)
+			await reach_level(n)
 	DirAccess.remove_absolute(Game.save_path)
 	Game.save_path = old_path
 	print("RESULTAT : %d vérification(s), %d échec(s) en %.1f s" % [count, fails, (Time.get_ticks_msec() - t0) / 1000.0])
@@ -155,8 +159,76 @@ func reach_level(n: int) -> void:
 	check(true, "%d / %d gouttes atteignables%s" % [drops.size() - missing.size(), drops.size(),
 		("" if missing.is_empty() else " (hors de portée du modèle : %s)" % str(missing))])
 	print("      %d cases atteintes, %d programmes joués, %.1f s" % [reached.size(), r.programs_run, (Time.get_ticks_msec() - t0) / 1000.0])
+	if r.touched_by.has(goal[0]) and (n != 1 or r.touched_by.has(shrines[0])):
+		await replay_level(n, grid, r, goal[0], shrines[0] if n == 1 else Vector2i(-1, -1))
 	if verbose and r.touched.has(goal[0]):
 		var near_goal: Vector2i = reached.keys().reduce(func(a: Vector2i, b: Vector2i) -> Vector2i:
 			return a if a.distance_to(goal[0]) < b.distance_to(goal[0]) else b)
 		for step in r.path_to(near_goal):
 			print("      ", step[0], " ", step[1])
+
+
+# ------------------------------------------------------------------ 3. rejeu dans le vrai moteur
+## Chaîne d'étapes [case, programme, pinceau] qui mène du départ jusqu'à toucher l'objet obj.
+static func chain_to(r: Reachability, obj: Vector2i) -> Array:
+	var last: Array = r.touched_by[obj]
+	var out := r.path_to(last[0])
+	out.append(last)
+	return out
+
+
+func replay_level(n: int, grid: Array, r: Reachability, goal: Vector2i, shrine: Vector2i) -> void:
+	var t0 := Time.get_ticks_msec()
+	var l := await make_level(grid, n)
+	Game.has_brush = false
+	var rep := EngineReplay.new(self, l, r)
+	await phys(2)
+	if shrine.x >= 0:
+		var ok_s := await _replay_to(rep, grid, chain_to(r, shrine), shrine, "K", false)
+		check(ok_s, "moteur : l'autel est atteint sans le Trait d'encre en %d étapes" % rep.edges_ok)
+		await until(func() -> bool: return l.player.is_on_floor(), 120)
+	var chain := chain_to(r, goal)
+	if shrine.x >= 0:
+		# chapitre 1 : le chemin vers la sortie repart de l'endroit où Sépia a reçu le pinceau
+		var here: Vector2i = r.cell_at(l.player.global_position)
+		var r2 := Reachability.new(grid)
+		r2.explore([here], true, [goal])
+		check(r2.touched_by.has(goal), "après l'autel, la sortie est atteignable depuis %s" % str(here))
+		if r2.touched_by.has(goal):
+			chain = chain_to(r2, goal)
+	var before := rep.edges_ok
+	var ok := await _replay_to(rep, grid, chain, goal, "G", true)
+	check(ok, "moteur : la sortie est atteinte en %d étapes%s" % [rep.edges_ok - before, _fails(rep)])
+	check(rep.recalages == 0, "moteur : parcours d'une traite, sans téléportation (%d recalage(s) : %s)" % [rep.recalages, ", ".join(rep.recalage_at)])
+	print("      rejeu : %d étapes jouées, %d avec une autre suite d'entrées que celle de l'analyse, %d détour(s), %.1f s" % [
+		rep.edges_ok, rep.alternatives, rep.dead_ends.size(), (Time.get_ticks_msec() - t0) / 1000.0])
+	for m in rep.first_misses:
+		print("      programme non reproduit : ", m)
+	for m in rep.dead_ends:
+		print("      détour (étape impossible dans le moteur) : ", m)
+	l.queue_free()
+	await phys(2)
+
+
+## Joue la chaîne ; si une étape est impossible dans le moteur, elle est interdite et un nouveau chemin
+## est cherché dans le modèle depuis l'endroit où se trouve Sépia (au plus MAX_DETOURS fois).
+func _replay_to(rep: EngineReplay, grid: Array, chain: Array, obj: Vector2i, kind: String, brush: bool) -> bool:
+	var banned := {}
+	for k in MAX_DETOURS + 1:
+		var stuck: Array = await rep.play(chain, obj, kind)
+		if stuck[0].x < 0:
+			return true
+		banned[stuck] = true
+		var rd := Reachability.new(grid)
+		rd.banned = banned
+		rd.explore([stuck[0]], brush, [obj])
+		if not rd.touched_by.has(obj):
+			rep.failures.append("plus aucun chemin depuis %s sans les étapes %s" % [str(stuck[0]), str(banned.keys())])
+			return false
+		chain = chain_to(rd, obj)
+	rep.failures.append("plus de %d détours" % MAX_DETOURS)
+	return false
+
+
+static func _fails(rep: EngineReplay) -> String:
+	return "" if rep.failures.is_empty() else " ; échecs : " + "; ".join(rep.failures)

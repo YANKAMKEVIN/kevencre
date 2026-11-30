@@ -1,0 +1,115 @@
+extends RefCounted
+## Dessin du HUD (vies, Trait d'encre, barre du Délaveur, gouttes et pigments), appelé pendant le draw
+## du Control plein écran de Hud. Polices chargées une fois, tableaux réutilisés, texte des gouttes
+## refait seulement quand le nombre change : aucune allocation par image.
+
+const HEART_N := 16
+const BRUSH_LABEL := "Trait d'encre"
+const BOSS_LABEL := "Le Délaveur"
+
+
+## Polices et tableaux du HUD (appelé une fois, dans Hud._ready).
+static func init(h: CanvasLayer) -> void:
+	h.nunito = load("res://fonts/Nunito.ttf")
+	h.heart_pts.resize(HEART_N)
+	h.heart_ring.resize(HEART_N + 1)
+	h.tip_pts.resize(3)
+
+
+static func draw(h: CanvasLayer) -> void:
+	var p: Variant = h.level.player
+	if p == null:
+		return
+	var ctl: Control = h.ctl
+	h.shown_hp = lerpf(h.shown_hp, p.hp, 0.3)
+	_draw_hearts(h, ctl, p)
+	if Game.has_brush:
+		_draw_brush(h, ctl, p)
+	var b: Variant = h.level.boss
+	if b and b.started and not b.dead:
+		_draw_boss_bar(h, ctl, b)
+	_draw_counters(h, ctl)
+
+
+static func _draw_hearts(h: CanvasLayer, ctl: Control, p: Variant) -> void:
+	var t: float = h.t
+	var pts: PackedVector2Array = h.heart_pts
+	var ring: PackedVector2Array = h.heart_ring
+	for i in Game.max_hp():
+		var c := Vector2(40 + i * 38, 42)
+		var full: bool = i < p.hp
+		for k in HEART_N:
+			var a := TAU * k / 16.0
+			var r := 13.0 + sin(a * 3 + i) * 1.5
+			if k == 12:
+				pts[k] = c + Vector2(0, -20)
+			else:
+				pts[k] = c + Vector2(cos(a) * r, sin(a) * r * 1.05) + Vector2(0, 3)
+		if full:
+			var wob := sin(t * 3 + i) * 1.0
+			for k in HEART_N:
+				pts[k].y += wob
+			ctl.draw_colored_polygon(pts, Game.INK)
+			ctl.draw_circle(c + Vector2(-4, 0), 3.5, Color(1, 1, 1, 0.3))
+		else:
+			for k in HEART_N:
+				ring[k] = pts[k]
+			ring[HEART_N] = pts[0]
+			ctl.draw_polyline(ring, Color(Game.INK, 0.45), 2.0, true)
+
+
+static func _draw_brush(h: CanvasLayer, ctl: Control, p: Variant) -> void:
+	var bc := Vector2(40, 88)
+	var col: Color = Color(0.86, 0.25, 0.22) if p.can_dash else Color(0.6, 0.58, 0.62)
+	ctl.draw_line(bc + Vector2(-12, 10), bc + Vector2(14, -10), col.darkened(0.3), 10.0, true)
+	ctl.draw_line(bc + Vector2(-12, 10), bc + Vector2(14, -10), col, 6.0, true)
+	ctl.draw_circle(bc + Vector2(14, -10), 5, col)
+	# contour papier : le libellé reste lisible sur un ciel clair comme sur une falaise sombre
+	ctl.draw_string_outline(h.nunito, bc + Vector2(26, 7), BRUSH_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(Game.PAPER, 0.85))
+	ctl.draw_string(h.nunito, bc + Vector2(26, 7), BRUSH_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Game.INK, 0.95 if p.can_dash else 0.5))
+
+
+static func _draw_boss_bar(h: CanvasLayer, ctl: Control, b: Variant) -> void:
+	var vs := ctl.size
+	var bw := 420.0
+	var bx := vs.x / 2 - bw / 2
+	ctl.draw_string(h.cinzel, Vector2(bx, vs.y - 46), BOSS_LABEL, HORIZONTAL_ALIGNMENT_CENTER, bw, 22, Color(0.97, 0.94, 0.87))
+	for i in 9:
+		var r := Rect2(bx + i * (bw / 9) + 2, vs.y - 36, bw / 9 - 4, 16)
+		ctl.draw_rect(r, Color(0.2, 0.2, 0.26, 0.85))
+		if i < b.hp:
+			ctl.draw_rect(r.grow(-2), Color(0.62, 0.62, 0.68))
+		else:
+			ctl.draw_rect(r.grow(-2), Game.PALETTE[i % 5])
+
+
+## Gouttes et pigments, en haut à droite.
+static func _draw_counters(h: CanvasLayer, ctl: Control) -> void:
+	var vs := ctl.size
+	var dp := Vector2(vs.x - 180, 46)
+	ctl.draw_circle(dp, 9, Game.PALETTE[1])
+	_draw_drop_tip(h, ctl, dp)
+	if h.drops_shown != Game.drops:
+		h.drops_shown = Game.drops
+		h.drops_text = str(Game.drops)
+	ctl.draw_string(h.nunito, dp + Vector2(18, 8), h.drops_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Game.INK)
+	for i in 5:
+		var have := false
+		for k in Game.pigments:
+			if Game.pigments[k] == i:
+				have = true
+				break
+		var pc := Vector2(vs.x - 160 + i * 26, 84)
+		if have:
+			ctl.draw_circle(pc, 9, Game.PALETTE[i])
+			ctl.draw_arc(pc, 9, 0, TAU, 16, Game.PALETTE[i].darkened(0.4), 1.5, true)
+		else:
+			ctl.draw_arc(pc, 8, 0, TAU, 16, Color(Game.INK, 0.3), 1.5, true)
+
+
+static func _draw_drop_tip(h: CanvasLayer, ctl: Control, dp: Vector2) -> void:
+	var tip: PackedVector2Array = h.tip_pts
+	tip[0] = dp + Vector2(-6, -4)
+	tip[1] = dp + Vector2(0, -18)
+	tip[2] = dp + Vector2(6, -4)
+	ctl.draw_colored_polygon(tip, Game.PALETTE[1])

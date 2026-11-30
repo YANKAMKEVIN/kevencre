@@ -8,6 +8,9 @@ var gone := 0.0
 var shape: CollisionShape2D
 var t := 0.0
 var seed_v := 0
+var _poly := PackedVector2Array()       # forme fixe (tirée de seed_v), dessinée sans allocation
+var _outline := PackedVector2Array()
+var _streaks := PackedVector2Array()    # paires de points des fibres du papier
 
 func setup(w: int) -> void:
 	width = w
@@ -24,6 +27,7 @@ func setup(w: int) -> void:
 	collision_layer = 1
 	z_index = 2
 	seed_v = randi()
+	_build_shape()
 
 func _physics_process(delta: float) -> void:
 	t += delta
@@ -48,7 +52,7 @@ func _physics_process(delta: float) -> void:
 			Game.sfx("paper", -6, 0.8)
 			for i in width * 3:
 				level.fx.splash(global_position + Vector2(randf() * width * Game.TS, 6), Color(0.95, 0.92, 0.85), 1, 80, 6.0, 700)
-	queue_redraw()
+		queue_redraw()   # le papier tremble (ou vient de se déchirer) ; au repos, rien à redessiner
 
 func _draw() -> void:
 	if gone > 0.0:
@@ -59,21 +63,32 @@ func _draw() -> void:
 	var off := Vector2.ZERO
 	if timer >= 0.0:
 		off = Vector2(randf_range(-2, 2), randf_range(-1, 2))
+	draw_set_transform(off)
+	draw_colored_polygon(_poly, Color(0.96, 0.93, 0.86))
+	draw_polyline(_outline, Color(0.45, 0.4, 0.35), 1.5, true)
+	for k in range(0, _streaks.size(), 2):
+		draw_line(_streaks[k], _streaks[k + 1], Color(0.3, 0.3, 0.45, 0.45), 1.5)
+	if timer >= 0.0:
+		var w := width * Game.TS
+		draw_line(Vector2(w * 0.4, 0), Vector2(w * 0.5, 14), Color(0.3, 0.25, 0.2), 1.5)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Forme du papier, tirée une fois pour toutes de sa graine (avant : recalculée à chaque image).
+func _build_shape() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var w := width * Game.TS
-	var top := PackedVector2Array()
 	var n := width * 6
+	_poly = PackedVector2Array()
 	for i in n + 1:
-		top.append(off + Vector2(w * i / n, rng.randf_range(-2, 1)))
-	var poly := top.duplicate()
+		_poly.append(Vector2(w * i / n, rng.randf_range(-2, 1)))
 	for i in range(n, -1, -1):
-		poly.append(off + Vector2(w * i / n, 14 + rng.randf_range(-1, 4)))
-	draw_colored_polygon(poly, Color(0.96, 0.93, 0.86))
-	poly.append(poly[0])
-	draw_polyline(poly, Color(0.45, 0.4, 0.35), 1.5, true)
+		_poly.append(Vector2(w * i / n, 14 + rng.randf_range(-1, 4)))
+	_outline = _poly.duplicate()
+	_outline.append(_poly[0])
+	_streaks = PackedVector2Array()
 	for k in width * 2:
 		var x := rng.randf_range(6, w - 12)
-		draw_line(off + Vector2(x, 5), off + Vector2(x + rng.randf_range(6, 16), 6), Color(0.3, 0.3, 0.45, 0.45), 1.5)
-	if timer >= 0.0:
-		draw_line(off + Vector2(w * 0.4, 0), off + Vector2(w * 0.5, 14), Color(0.3, 0.25, 0.2), 1.5)
+		_streaks.append(Vector2(x, 5))
+		_streaks.append(Vector2(x + rng.randf_range(6, 16), 6))
