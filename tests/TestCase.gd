@@ -89,3 +89,18 @@ func place(l: Node2D, x: float, y: float) -> void:
 func tap(l: Node2D, action: String, hold := true) -> void:
 	l.player.auto_input[action + "_p"] = true
 	l.player.auto_input[action] = hold
+
+
+## Appui sur une touche du jeu comme au clavier ou à la manette (évènement d'entrée réel), puis relâche.
+func press(action: String) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2 := InputEventAction.new()
+	e2.action = action
+	e2.pressed = false
+	Input.parse_input_event(e2)
+	await get_tree().process_frame

@@ -1,6 +1,9 @@
 extends Node2D
 ## Le Délaveur : géant de térébenthine grise. Trois phases.
 ## On le blesse en frappant son cœur (Trait d'encre ou saut) quand il s'ouvre, après un coup de poing.
+## L'apparence (corps, mains, vagues, inondation) est dans boss/BossLook.gd.
+
+const BossLook := preload("res://scripts/boss/BossLook.gd")
 
 const FLOOR_Y := 816.0
 var level: Node
@@ -26,8 +29,16 @@ var core_cool := 0.0
 var roar_t := 0.0
 
 var haz: Node2D
+# tableaux de dessin réutilisés (BossLook)
+var blob_pts := PackedVector2Array()
+var closed_pts := PackedVector2Array()
+var flood_pts := PackedVector2Array()
+var foam_pts := PackedVector2Array()
+var wave_pts := PackedVector2Array()
+var mouth_pts := PackedVector2Array()
 
 func _ready() -> void:
+	BossLook.init_buffers(self)
 	haz = Node2D.new()
 	haz.z_as_relative = false
 	haz.z_index = 7
@@ -269,114 +280,9 @@ func on_player_respawn() -> void:
 	flood_target = 0.0
 	waves.clear()
 
-# ------------------------------------------------------------------ dessin
-func _blob(p: Vector2, r: Vector2, col: Color, wob: float, seed_v: float, n := 24) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in n:
-		var a := TAU * i / n
-		var k := 1.0 + wob * sin(a * 3.0 + t * 1.5 + seed_v) + wob * 0.5 * sin(a * 7.0 - t * 2.0 + seed_v)
-		pts.append(p + Vector2(cos(a) * r.x * k, sin(a) * r.y * k))
-	draw_colored_polygon(pts, col)
-	return pts
-
+# ------------------------------------------------------------------ dessin (boss/BossLook.gd)
 func _draw_haz() -> void:
-	# repères au sol (dans le repère du boss)
-	for m in markers:
-		var lp := Vector2(m[0], FLOOR_Y - 4)
-		var a: float = 1.0 - m[1] / 0.8
-		haz.draw_set_transform(lp, 0, Vector2(1, 0.3))
-		haz.draw_circle(Vector2.ZERO, 26 * a + 8, Color(0.75, 0.15, 0.12, 0.35 + 0.3 * a))
-		haz.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	# inondation
-	if flood > 0.01:
-		var top := FLOOR_Y - 120.0 * flood
-		var pts := PackedVector2Array()
-		for i in 41:
-			var x := 96.0 + i * (1440.0 / 40.0)
-			pts.append(Vector2(x, top + sin(x * 0.02 + t * 3) * 6))
-		pts.append(Vector2(1536, FLOOR_Y + 10))
-		pts.append(Vector2(96, FLOOR_Y + 10))
-		haz.draw_colored_polygon(pts, Color(0.2, 0.2, 0.27, 0.85))
-		var foam := PackedVector2Array()
-		for i in 41:
-			foam.append(pts[i])
-		haz.draw_polyline(foam, Color(0.92, 0.92, 0.96, 0.9), 4.0, true)
-	# vagues
-	for w in waves:
-		var base := Vector2(w[0], FLOOR_Y)
-		var pts := PackedVector2Array()
-		for i in 13:
-			var f := i / 12.0
-			var x := lerpf(-50, 50, f)
-			var y := -70.0 * sin(f * PI) * (1.0 + 0.15 * sin(t * 10 + f * 6))
-			pts.append(base + Vector2(x * w[1], y))
-		haz.draw_colored_polygon(pts, Color(0.2, 0.2, 0.27, 0.9))
-		var crest := pts.duplicate()
-		haz.draw_polyline(crest, Color(0.92, 0.92, 0.96, 0.9), 3.0, true)
-		for k in 4:
-			haz.draw_circle(base + Vector2(randf_range(-40, 40), randf_range(-70, -10)), 4, Color(0.8, 0.8, 0.84, 0.7))
+	BossLook.draw_haz(self)
 
 func _draw() -> void:
-	if dead:
-		return
-	var a_body := 1.0
-	if dying:
-		a_body = 0.7 + 0.3 * sin(t * 30)
-	var grey := Color(0.56, 0.56, 0.6, 0.9 * a_body).lerp(Color(1, 1, 1, a_body), flash * 0.6)
-	# coulures
-	for k in 9:
-		var x := -120 + k * 30
-		var len := 60 + sin(t * 1.3 + k) * 20 + (k % 3) * 25
-		draw_line(Vector2(x, 120), Vector2(x, 120 + len), Color(grey, 0.8), 14.0, true)
-		draw_circle(Vector2(x, 124 + len), 9, Color(grey, 0.8))
-	# corps en couches d'aquarelle
-	_blob(Vector2(0, 0), Vector2(175, 205), Color(grey.darkened(0.15), 0.6 * a_body), 0.05, 0.0)
-	_blob(Vector2(0, 0), Vector2(160, 190), grey, 0.04, 1.3)
-	_blob(Vector2(-30, -40), Vector2(100, 110), Color(1, 1, 1, 0.08), 0.06, 2.0)
-	for pt in patches:
-		_blob(pt[0], Vector2(pt[2], pt[2] * 0.85), Color(pt[1], 0.85), 0.12, pt[2])
-	var outline := _blob(Vector2(0, 0), Vector2(160, 190), Color(0, 0, 0, 0), 0.04, 1.3)
-	outline.append(outline[0])
-	draw_polyline(outline, Color(0.22, 0.22, 0.28, 0.8), 3.0, true)
-	# yeux
-	var rage := 1.0 if roar_t > 0 or phase == 3 else 0.0
-	for s in [-1, 1]:
-		var ep := Vector2(s * 55, -70)
-		_blob(ep, Vector2(30, 22 + rage * 4), Color(0.18, 0.18, 0.24), 0.05, s)
-		draw_circle(ep + Vector2(s * -4, 2), 7, Color(0.92, 0.92, 0.95, 0.9))
-		draw_line(ep + Vector2(-34, -30 + s * rage * 8), ep + Vector2(34, -30 - s * rage * 8), Color(0.2, 0.2, 0.25), 6.0, true)
-	# bouche
-	var mouth := PackedVector2Array()
-	var open := 10.0 + rage * 20.0 + (16.0 if exposed else 0.0)
-	for i in 11:
-		var f := i / 10.0
-		mouth.append(Vector2(lerpf(-60, 60, f), -10 + sin(f * PI) * open))
-	draw_polyline(mouth, Color(0.18, 0.18, 0.24), 6.0, true)
-	# cœur
-	var cp := core_pos() - position
-	if exposed:
-		var pulse := 1.0 + sin(t * 12) * 0.08
-		for k in 5:
-			var a := t * 2.0 + k * TAU / 5
-			draw_circle(cp + Vector2(cos(a), sin(a)) * 46, 8, Game.PALETTE[k])
-		draw_circle(cp, 38 * pulse, Color(1, 0.95, 0.75, 0.5))
-		draw_circle(cp, 28 * pulse, Color(1, 0.98, 0.9))
-		draw_circle(cp, 16, Game.PALETTE[(9 - hp) % 5])
-	else:
-		draw_circle(cp, 32, grey.darkened(0.2))
-		draw_line(cp + Vector2(-28, 0), cp + Vector2(28, 0), Color(0.22, 0.22, 0.28), 3.0, true)
-		draw_arc(cp, 32, 0, TAU, 24, Color(0.22, 0.22, 0.28, 0.8), 2.0, true)
-	# mains
-	for h in hands:
-		var hp_l: Vector2 = h["pos"] - position
-		if h["state"] == "rise":
-			var sx := Vector2(h["pos"].x, FLOOR_Y - 4) - position
-			draw_set_transform(sx, 0, Vector2(1, 0.25))
-			draw_circle(Vector2.ZERO, 60, Color(0.2, 0.2, 0.26, 0.4))
-			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-		var hc := grey
-		var hand := _blob(hp_l, Vector2(58, 50), hc, 0.07, h["side"] * 3.0)
-		for f in 4:
-			_blob(hp_l + Vector2(-36 + f * 24, 42), Vector2(13, 18), hc, 0.05, f)
-		hand.append(hand[0])
-		draw_polyline(hand, Color(0.22, 0.22, 0.28, 0.8), 3.0, true)
+	BossLook.draw(self)
