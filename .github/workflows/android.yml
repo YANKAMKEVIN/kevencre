@@ -1,0 +1,140 @@
+name: Android
+
+# Exporte l'APK de Kevencre (Godot 4.3), l'essaie sur un vrai Android (émulateur) puis,
+# à chaque fusion dans main, le publie sur la page Releases du dépôt :
+# https://github.com/yankamkevin/kevencre/releases/latest/download/kevencre.apk
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_SILENCE_ROOT_WARNING: 1
+
+jobs:
+  apk:
+    name: Export de l'APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Installer Godot 4.3
+        run: echo "GODOT=$(tools/install_godot.sh "$RUNNER_TEMP/godot")" >> "$GITHUB_ENV"
+      - name: Clé de signature (secrets du dépôt, voir mobile/creer-cle.sh)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/kevin.keystore"
+            echo "KEV_KEYSTORE=$RUNNER_TEMP/kevin.keystore" >> "$GITHUB_ENV"
+            echo "Signature : clé de Kevin (les mises à jour s'installent par-dessus)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 absent : APK signé avec une clé jetable (installable, mais chaque nouvel APK demandera de désinstaller l'ancien). Voir mobile/creer-cle.sh."
+            echo "Signature : clé jetable (secret ANDROID_KEYSTORE_BASE64 absent)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Export Godot -> APK
+        env:
+          KEV_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: mobile/export_android.sh
+      - name: Contrôle de l'APK (paquet, version, architectures, signature)
+        id: v
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=build/kevencre.apk
+          "$BT/aapt2" dump badging "$APK" | tee badging.txt | head -4
+          grep -q "package: name='dev.kevin.kevencre'" badging.txt
+          grep -q "versionName='$V'" badging.txt
+          grep -q "native-code: 'arm64-v8a' 'x86_64'" badging.txt
+          "$BT/apksigner" verify --print-certs "$APK" | tee signature.txt
+          if [ -n "${KEV_KEYSTORE:-}" ]; then grep -q "CN=Kevin Creations" signature.txt; fi
+          if unzip -l "$APK" | grep -E "tests/|tools/"; then echo "ÉCHEC : les tests ou les outils sont dans l'APK"; exit 1; fi
+          echo "Taille de l'APK : $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kevencre-apk
+          path: build/kevencre.apk
+          retention-days: 30
+      - name: Journal d'export
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-export-android
+          path: build/export.log
+          retention-days: 7
+
+  emulateur:
+    name: Lancement sur Android (émulateur)
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kevencre-apk
+      - name: Accélération matérielle (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Démarrage de l'émulateur et essai
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: mobile/test_android.sh kevencre.apk ${{ needs.apk.outputs.version }}
+      - name: Captures et journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-android
+          path: ci-out/android/
+          retention-days: 7
+
+  publier:
+    name: Publication de l'APK (Releases)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [apk, emulateur]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kevencre-apk
+      - name: Release « android-vX.Y.Z »
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.apk.outputs.version }}
+        run: |
+          TAG="android-v$V"
+          NOTES="Kevencre $V pour Android. Sur le téléphone : ouvrir ce lien, télécharger kevencre.apk, puis l'ouvrir et autoriser l'installation."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" kevencre.apk --clobber
+          else
+            gh release create "$TAG" kevencre.apk --target "$GITHUB_SHA" --title "Kevencre $V (Android)" --notes "$NOTES" --latest
+          fi

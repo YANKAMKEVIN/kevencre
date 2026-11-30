@@ -1,4 +1,4 @@
-# Kevencre · v1.1.0 · la dernière goutte d'encre
+# Kevencre · v1.2.0 · la dernière goutte d'encre
 
 Un jeu de plateforme 2D original, peint à l'aquarelle, fait avec **Godot 4.3**.
 Tranche jouable : 3 chapitres + le combat contre le Délaveur, environ 15 minutes.
@@ -24,6 +24,8 @@ Sur Mac, en ligne de commande : `godot --path <ce dossier>`
 | **Trait d'encre** (8 directions) | X, J ou Maj + direction | X ou RB |
 | Passer les dialogues | Espace ou Entrée | A |
 | Pause | Échap ou P | Start |
+
+Au doigt (téléphone, tablette) : flèches en bas à gauche, saut, Trait d'encre et action en bas à droite, pause en haut au milieu. Les boutons restent hors de l'encoche et de la barre d'accueil. Sur les menus, toucher un choix le valide ; le bouton retour d'Android revient en arrière (pause, aide, chapitres) et ferme l'appli depuis le menu principal.
 
 ## La capacité signature : le Trait d'encre
 Au chapitre 1, le Vieux Pinceau donne à Sépia son dernier geste. Sépia fend l'air d'un coup de pinceau,
@@ -66,6 +68,16 @@ Pour modifier un niveau : édite `tools/build_levels.py`, puis relance `python3 
 La partie est sauvegardée au début de chaque chapitre et à chaque chevalet touché (`user://sauvegarde.json`) ; « Continuer » apparaît alors sur l'écran titre et reprend au dernier chevalet, avec les pigments, les gouttes, les chutes, le temps et les couleurs déjà rendues au paysage. Le menu « Chapitres » sert au rejeu et n'écrase pas la sauvegarde.
 Le format est versionné (`scripts/SaveData.gd`, `VERSION`) : toute évolution incrémente la version et ajoute une étape dans `MIGRATIONS` (les étapes s'enchaînent, v1 → v2 → v3…) ; une sauvegarde abîmée ou plus récente que le jeu est ignorée.
 L'écriture passe par un fichier temporaire renommé ensuite, et la sauvegarde précédente est gardée en `sauvegarde.json.bak` : si le fichier principal est abîmé ou effacé, la partie reprend depuis cette copie.
+
+## L'appli Android
+Chaque fusion dans `main` publie l'APK : **https://github.com/yankamkevin/kevencre/releases/latest/download/kevencre.apk**
+(sur le téléphone : ouvrir le lien, télécharger, ouvrir le fichier et autoriser l'installation).
+
+- Export Godot sans Gradle (`export_presets.cfg`, préréglage « Android ») : arm64 et x86_64, plein écran immersif, paysage. Tests et outils exclus de l'APK.
+- `mobile/export_android.sh` exporte en local (templates 4.3 vérifiés par empreinte ; `ANDROID_HOME` et `JAVA_HOME` requis).
+- `mobile/test_android.sh` essaie l'APK sur un émulateur ou un téléphone branché : lancement, arrière-plan et reprise, bouton retour. La CI (`.github/workflows/android.yml`) le lance sur un Pixel 7 émulé.
+- Signature : une fois, sur ton Mac, `bash mobile/creer-cle.sh` range la clé de Kevin dans les secrets du dépôt. Sans elle, l'APK est signé avec une clé jetable (il faudra désinstaller l'ancien à chaque version).
+- Le numéro de version de l'APK suit `project.godot` (test `test_version_android`) : penser à mettre à jour `version/name` et `version/code` dans `export_presets.cfg`.
 
 ## Version
 Le numéro est dans `project.godot` (`application/config/version`), lu par `Game.version()` et affiché sur l'écran titre.
