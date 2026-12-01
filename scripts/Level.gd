@@ -7,6 +7,8 @@ const E := "res://scripts/ent/"
 const LevelGrid := preload("res://scripts/level/LevelGrid.gd")
 const LevelBuilder := preload("res://scripts/level/LevelBuilder.gd")
 const LevelStory := preload("res://scripts/level/LevelStory.gd")
+const Praise := preload("res://scripts/hud/Praise.gd")
+const Teintes := preload("res://scripts/hud/Teintes.gd")
 const MAX_CIRCLES := 32          # taille du tableau "circles" du shader de couleur
 
 var num := 1
@@ -37,6 +39,8 @@ var boss: Node2D = null
 var checkpoints: Array = []
 var intro_done := false
 var replay := false   # lancé depuis le menu Chapitres : ne remplace pas la sauvegarde
+var cause_forcee := ""   # « chevalet » : retour demandé depuis le menu pause (carte d'échec)
+var depart_stats := {}   # temps, gouttes, chutes et pigments à l'entrée du chapitre (carte de victoire)
 var _circles := PackedVector3Array()   # réutilisé à chaque image (pas d'allocation dans _process)
 ## Ce que voit la caméra, élargi de VIEW_MARGIN : les objets hors de ce rectangle ne se redessinent pas.
 var view := Rect2(-1e7, -1e7, 2e7, 2e7)
@@ -79,6 +83,13 @@ func _ready() -> void:
 			waves.append([p[0], p[1], p[1]])
 	cam.global_position = player.global_position
 	cam.reset_smoothing()
+	# premier geste guidé : main fantôme sur les commandes au doigt (seulement s'il y en a)
+	if num == 1 and not Game.guide_vu and Game.main and Game.main.get_node_or_null("TouchControls"):
+		var g: CanvasLayer = load("res://scripts/hud/GuideHand.gd").new()
+		g.name = "Guide"
+		g.level = self
+		add_child(g)
+	depart_stats = {"temps": Game.time, "gouttes": Game.drops, "chutes": Game.deaths, "pigments": Game.pigment_count()}
 	Game.timing = true
 	if not replay:
 		Game.save_game()  # début de chapitre
@@ -240,12 +251,26 @@ func hazard_hit(p: Variant) -> void:
 	cam.global_position = p.global_position
 	hazard_lock = false
 
+## Pourquoi Sépia vient de perdre sa dernière goutte (lu au moment même de la chute).
+func cause_de_la_chute() -> String:
+	if cause_forcee != "":
+		return cause_forcee
+	if player.global_position.y > bottom_y():
+		return "vide"
+	if hazard_lock:
+		return "ronces"
+	return "delaveur" if boss else "ennemi"
+
 func _on_died() -> void:
+	var raison := Praise.echec(cause_de_la_chute())
+	cause_forcee = ""
+	hud.carte.montrer([[raison[0], 34, hud.cinzel, Teintes.CHOIX], [raison[1], 21, null, Teintes.ENCRE], [Praise.REPRISE, 19, null, Teintes.ENCRE]])
 	shake(14)
 	await get_tree().create_timer(0.9).timeout
 	await Game.main.flash_fade(0.3, 0.45)
 	var at: Vector2 = Game.checkpoint.get(num, start_pos)
 	player.respawn(at)
+	hud.carte.cacher()
 	cam.global_position = at
 	cam.reset_smoothing()
 	hazard_lock = false
@@ -279,9 +304,25 @@ func complete() -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "base_sat", 1.0, 2.0)
 	fx.burst(player.global_position + Vector2(0, -60), 60)
+	_carte_victoire()
 	await get_tree().create_timer(2.4).timeout
 	Game.checkpoint.erase(num)
 	Game.main.goto("level", num + 1, replay)   # un rejeu (menu Chapitres) reste un rejeu jusqu'au bout
+
+## Carte de victoire : titre qui varie, phrase qui nomme la performance, puis le chapitre suivant.
+func _carte_victoire() -> void:
+	var d := depart_stats
+	var s := {
+		"temps": Game.format_time(Game.time - float(d.get("temps", Game.time))),
+		"gouttes": Game.drops - int(d.get("gouttes", Game.drops)),
+		"chutes": Game.deaths - int(d.get("chutes", Game.deaths)),
+		"pigments": Game.pigment_count() - int(d.get("pigments", Game.pigment_count())),
+	}
+	hud.carte.montrer([
+		[Praise.titre(num * 7 + Game.deaths + int(Game.time)), 40, hud.cinzel, Teintes.CHOIX],
+		[Praise.phrase(s), 22, null, Teintes.ENCRE],
+		[Praise.prochaine(num, Game.CHAPTERS[mini(num + 1, 4)]), 22, hud.cinzel, Teintes.ENCRE],
+	])
 
 # ------------------------------------------------------------------ boss
 func _start_boss() -> void:

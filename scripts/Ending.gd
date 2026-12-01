@@ -1,8 +1,14 @@
 extends Control
-## Fin : le monde a retrouvé ses couleurs.
+## Fin : le monde a retrouvé ses couleurs. Les éléments arrivent en file (Praise.delai) : titre, récit,
+## bilan, puis ce qui reste à trouver (en dernier), et le bouton « Écran titre ».
+
+const Praise := preload("res://scripts/hud/Praise.gd")
+const Teintes := preload("res://scripts/hud/Teintes.gd")
+const Bouton := preload("res://scripts/title/TitleButtons.gd")
 
 var t := 0.0
 var cool := 2.0
+var retour: PanelContainer
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -29,7 +35,7 @@ func _ready() -> void:
 	sb.content_margin_bottom = 22
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.position = Vector2(-390, -230)
+	panel.position = Vector2(-390, -300)
 	panel.custom_minimum_size = Vector2(780, 0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
@@ -39,7 +45,7 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", load("res://fonts/Cinzel.ttf"))
 	title.add_theme_font_size_override("font_size", 40)
-	title.add_theme_color_override("font_color", Color(0.7, 0.2, 0.18))
+	title.add_theme_color_override("font_color", Teintes.CHOIX)
 	v.add_child(title)
 	var story := Label.new()
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -65,7 +71,32 @@ func _ready() -> void:
 	thanks.add_theme_color_override("font_color", Color(Game.INK, 0.8))
 	thanks.text = "Merci d'avoir joué !\nKevencre · un jeu original pour Kevin"
 	v.add_child(thanks)
+	var suite := Label.new()
+	suite.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	suite.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	suite.custom_minimum_size = Vector2(700, 0)
+	suite.add_theme_font_size_override("font_size", 21)
+	suite.add_theme_color_override("font_color", Teintes.CHOIX)
+	suite.text = Praise.apres_la_fin(Game.pigment_count(), 5)
+	v.add_child(suite)
+	var gras := FontVariation.new()
+	gras.base_font = load("res://fonts/Cinzel.ttf")
+	gras.variation_embolden = 0.9
+	retour = Bouton.creer("Écran titre", true, gras)
+	retour.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	retour.custom_minimum_size = Vector2(420, Bouton.CIBLE)
+	retour.gui_input.connect(func(ev: InputEvent) -> void:
+		if TouchControls.tape(ev):
+			retour.accept_event()
+			if cool <= 0:
+				Game.main.goto("title"))
+	v.add_child(retour)
 	add_child(panel)
+	var tw := create_tween().set_parallel()
+	for i in v.get_child_count():
+		var c: Control = v.get_child(i)
+		c.modulate.a = 0.0
+		tw.tween_property(c, "modulate:a", 1.0, 0.35).set_delay(Praise.delai(i))
 	Game.music("music_ending")
 
 func _process(delta: float) -> void:
