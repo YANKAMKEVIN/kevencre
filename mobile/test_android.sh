@@ -20,6 +20,14 @@ attendre() {   # attendre <secondes> <motif> : le motif apparaît dans le journa
   done
   return 1
 }
+# Activité au premier plan : topResumedActivity (fiable sur l'émulateur de la CI, où le lanceur peut garder
+# le focus de fenêtre), avec repli sur mCurrentFocus si la ligne est vide (anciens Android).
+premier_plan() {
+  local a
+  a=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity | tr -d '\r')
+  [ -n "$a" ] || a=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  echo "$a"
+}
 vivant() { [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; }
 plantage() {
   if adb logcat -d 2>/dev/null | grep -E "FATAL EXCEPTION|Fatal signal|ANR in $PKG" > "$OUT/plantage.txt"; then
@@ -71,7 +79,7 @@ vivant || echec "l'appli n'a pas survécu au passage en arrière-plan"
 plantage && echec "plantage au retour de l'arrière-plan"
 echo "OK arrière-plan et reprise"
 
-# Un toucher sur l'écran titre (premier choix du menu) ne doit rien casser.
+# Un toucher au milieu de l'écran titre (sur la peinture, hors des boutons) ne doit rien casser.
 taille=$(adb shell wm size | tr -dc '0-9x\n' | tail -1)
 adb shell input tap $(( ${taille%x*} / 2 )) $(( ${taille#*x} / 2 )) || true
 sleep 4
@@ -87,12 +95,12 @@ adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 attendre 180 "KEVENCRE natif prêt v$V" || echec "relance impossible"
 sleep 8
 # Le premier retour peut être pris par Android (avertissement du plein écran immersif) : jusqu'à 3 essais.
-echo "Premier plan : $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+echo "Premier plan : $(premier_plan)"
 recu=0
 for essai in 1 2 3; do
   adb shell input keyevent KEYCODE_BACK
   if attendre 10 "KEVENCRE retour : quitte"; then recu=1; break; fi
-  echo "retour n°$essai non reçu ; premier plan : $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+  echo "retour n°$essai non reçu ; premier plan : $(premier_plan)"
 done
 [ $recu = 1 ] || echec "le bouton retour n'est pas arrivé au jeu (menu titre)"
 sleep 4
