@@ -39,6 +39,9 @@ var checkpoint := {}        # niveau -> Vector2 (position au sol)
 var restored := {}          # niveau -> Array de Vector2 (vagues de couleur)
 var stroke_i := 0
 var pause_on_focus_loss := true   # désactivé par les robots de test
+## La main qui montre le premier geste a été suivie : elle ne revient plus (gardé dans la sauvegarde,
+## et pas remis à zéro par une nouvelle partie).
+var guide_vu := false
 
 var _sfx: Array = []
 var _sfx_i := 0
@@ -55,6 +58,7 @@ func _ready() -> void:
 		_sfx.append(p)
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
+	guide_vu = bool(read_save().get("guide", false))
 
 func _process(delta: float) -> void:
 	if timing and not get_tree().paused:
@@ -85,7 +89,20 @@ func backup_path() -> String:
 	return save_path + ".bak"
 
 func save_game() -> bool:
-	var d := SaveData.make(level, has_brush, pigments, drops, drops_level, deaths, time, checkpoint, restored)
+	return _write(SaveData.make(level, has_brush, pigments, drops, drops_level, deaths, time, checkpoint, restored, guide_vu))
+
+## Premier geste fait : la main ne reviendra plus. Si une partie est sauvegardée, seul ce drapeau y change
+## (la progression reste celle du dernier chevalet).
+func marquer_guide() -> void:
+	if guide_vu:
+		return
+	guide_vu = true
+	var d := read_save()
+	if not d.is_empty():
+		d["guide"] = true
+		_write(d)
+
+func _write(d: Dictionary) -> bool:
 	if not SaveData.is_valid(d):
 		return false
 	# fichier temporaire puis renommage : une coupure ne laisse jamais un fichier à moitié écrit
@@ -135,6 +152,7 @@ func load_game() -> int:
 	time = float(d["time"])
 	checkpoint = SaveData.checkpoints_of(d)
 	restored = SaveData.restored_of(d)
+	guide_vu = guide_vu or d["guide"]
 	return level
 
 func max_hp() -> int:

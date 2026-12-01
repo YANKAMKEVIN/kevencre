@@ -5,7 +5,7 @@ extends RefCounted
 ## Règle : toute modification du format incrémente VERSION et ajoute une étape à
 ## migrate(). Une sauvegarde plus récente que le jeu est refusée plutôt qu'écrasée.
 
-const VERSION := 1
+const VERSION := 2
 const LEVELS := 4        # 3 chapitres + le Délaveur
 const MAX_PIGMENTS := 5
 const MAX_BYTES := 1 << 20   # au-delà, le fichier n'est pas une sauvegarde du jeu
@@ -14,7 +14,7 @@ const MAX_BYTES := 1 << 20   # au-delà, le fichier n'est pas une sauvegarde du 
 ## Photographie de la partie (au début d'un chapitre ou à un chevalet).
 ## checkpoint : niveau -> Vector2 ; restored : niveau -> Array de [Vector2, rayon].
 static func make(level: int, has_brush: bool, pigments: Dictionary, drops: int, drops_level: Dictionary,
-		deaths: int, time: float, checkpoint: Dictionary, restored: Dictionary) -> Dictionary:
+		deaths: int, time: float, checkpoint: Dictionary, restored: Dictionary, guide := false) -> Dictionary:
 	var cp := {}
 	for n in checkpoint:
 		var v: Vector2 = checkpoint[n]
@@ -35,7 +35,7 @@ static func make(level: int, has_brush: bool, pigments: Dictionary, drops: int, 
 	return {
 		"version": VERSION, "level": level, "has_brush": has_brush, "pigments": pg,
 		"drops": drops, "drops_level": dl, "deaths": deaths, "time": time,
-		"checkpoint": cp, "restored": rs,
+		"checkpoint": cp, "restored": rs, "guide": guide,
 	}
 
 
@@ -59,8 +59,15 @@ static func migrate(d: Dictionary) -> Dictionary:
 
 
 ## Étapes de migration : version de départ -> nom de la fonction statique qui la fait passer à la suivante.
-## Exemple, le jour où le format change : VERSION = 2 et MIGRATIONS = {1: "_v1_to_v2"}.
-const MIGRATIONS := {}
+## v2 : drapeau « guide » (la main qui montre le premier geste a déjà été suivie).
+const MIGRATIONS := {1: "_v1_to_v2"}
+
+
+## v1 -> v2 : une sauvegarde v1 vient d'un joueur qui a déjà joué ; la main du premier geste ne revient pas.
+static func _v1_to_v2(d: Dictionary) -> Dictionary:
+	var o := d.duplicate(true)
+	o["guide"] = true
+	return o
 
 
 ## Migration générique (testée avec de fausses étapes dans tests/unit/test_save.gd).
@@ -100,7 +107,7 @@ static func is_valid(d: Dictionary) -> bool:
 		return false
 	if typeof(d.get("level")) != TYPE_INT or d["level"] < 1 or d["level"] > LEVELS:
 		return false
-	if typeof(d.get("has_brush")) != TYPE_BOOL:
+	if typeof(d.get("has_brush")) != TYPE_BOOL or typeof(d.get("guide")) != TYPE_BOOL:
 		return false
 	for k in ["drops", "deaths"]:
 		if typeof(d.get(k)) != TYPE_INT or d[k] < 0:

@@ -3,6 +3,8 @@ extends CanvasLayer
 ## Le dessin des jauges est dans hud/HudDraw.gd.
 
 const HudDraw := preload("res://scripts/hud/HudDraw.gd")
+const Carte := preload("res://scripts/hud/Carte.gd")
+const Teintes := preload("res://scripts/hud/Teintes.gd")
 const PAUSE_ITEMS := ["Reprendre", "Revenir au chevalet", "Écran titre"]
 
 signal dialogue_done
@@ -24,6 +26,7 @@ var dlg_i := 0
 var dlg_active := false
 var dlg_cool := 0.0
 var pause_box: PanelContainer
+var carte: PanelContainer   # victoire d'un chapitre ou chute (Carte.gd)
 var pause_btns: Array = []
 var pause_i := 0
 var paused := false
@@ -127,6 +130,11 @@ func _ready() -> void:
 	pause_box.add_child(pv)
 	pause_box.visible = false
 	add_child(pause_box)
+	carte = Carte.new()
+	carte.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	carte.position = Vector2(-340, 150)
+	carte.custom_minimum_size = Vector2(680, 0)
+	add_child(carte)
 
 func _panel(bg := Color(0.97, 0.94, 0.87, 0.93)) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -192,7 +200,7 @@ func banner(top: String, title: String) -> void:
 
 func toast(title: String, text: String, col := Color(0.2, 0.2, 0.3)) -> void:
 	toast_title.text = title
-	toast_title.add_theme_color_override("font_color", col.darkened(0.2))
+	toast_title.add_theme_color_override("font_color", Teintes.lisible(col.darkened(0.2), Teintes.panneau_pire()))
 	toast_text.text = text
 	var tw := create_tween()
 	tw.tween_property(toast_box, "modulate:a", 1.0, 0.3)
@@ -279,6 +287,7 @@ func _choisir_pause(i: int) -> void:
 		1:
 			_set_pause(false)
 			if level.player and not level.player.dead and not level.finished:
+				level.cause_forcee = "chevalet"
 				level.player.die()
 		2:
 			_set_pause(false)

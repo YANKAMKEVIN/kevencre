@@ -82,6 +82,7 @@ func _reset_game() -> void:
 	Game.save_path = TEST_SAVE
 	_clean_save()
 	Game.new_game()
+	Game.guide_vu = false
 	Game.timing = false
 
 

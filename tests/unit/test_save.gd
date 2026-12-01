@@ -153,3 +153,34 @@ func test_sauvegarde_invalide_jamais_ecrite() -> void:
 	Game.level = 12
 	check(not Game.save_game(), "une partie incohérente n'est pas écrite")
 	check(not FileAccess.file_exists(Game.save_path), "aucun fichier créé")
+
+
+## v2 : drapeau « guide » (main du premier geste déjà suivie).
+func test_migration_v1_vers_v2() -> void:
+	var v1 := _partie()
+	v1["version"] = 1
+	v1.erase("guide")
+	var d := SaveData.parse(SaveData.to_text(v1))
+	eq(d.get("version"), 2, "une sauvegarde v1 est relue en v2")
+	eq(d.get("guide"), true, "un joueur qui avait déjà une partie ne revoit pas la main du premier geste")
+	eq(d.get("level"), 2, "la progression est gardée")
+	var neuf := SaveData.make(1, false, {}, 0, {}, 0, 0.0, {}, {})
+	eq(neuf["guide"], false, "une nouvelle partie part sans le drapeau")
+	var abime := _partie()
+	abime["guide"] = "oui"
+	check(not SaveData.is_valid(abime), "drapeau « guide » qui n'est pas un booléen : refusé")
+
+
+func test_drapeau_guide_garde_la_progression() -> void:
+	Game.new_game()
+	Game.level = 2
+	Game.deaths = 4
+	check(Game.save_game(), "partie sauvegardée au chapitre 2")
+	Game.level = 3   # progression en mémoire, pas encore au chevalet
+	Game.marquer_guide()
+	var d := Game.read_save()
+	eq(d.get("guide"), true, "le drapeau est écrit tout de suite")
+	eq(d.get("level"), 2, "seul le drapeau change : la sauvegarde reste au dernier chevalet")
+	Game.guide_vu = false
+	Game.load_game()
+	check(Game.guide_vu, "la partie rechargée garde le drapeau")

@@ -3,6 +3,7 @@ extends RefCounted
 ## du Control plein écran de Hud. Polices chargées une fois, tableaux réutilisés, texte des gouttes
 ## refait seulement quand le nombre change : aucune allocation par image.
 
+const Teintes := preload("res://scripts/hud/Teintes.gd")
 const HEART_N := 16
 const BRUSH_LABEL := "Trait d'encre"
 const BOSS_LABEL := "Le Délaveur"
@@ -60,13 +61,17 @@ static func _draw_hearts(h: CanvasLayer, ctl: Control, p: Variant) -> void:
 
 static func _draw_brush(h: CanvasLayer, ctl: Control, p: Variant) -> void:
 	var bc := Vector2(40, 88)
-	var col: Color = Color(0.86, 0.25, 0.22) if p.can_dash else Color(0.6, 0.58, 0.62)
+	var col: Color = Teintes.TRAIT_PRET if p.can_dash else Teintes.TRAIT_VIDE
 	ctl.draw_line(bc + Vector2(-12, 10), bc + Vector2(14, -10), col.darkened(0.3), 10.0, true)
 	ctl.draw_line(bc + Vector2(-12, 10), bc + Vector2(14, -10), col, 6.0, true)
-	ctl.draw_circle(bc + Vector2(14, -10), 5, col)
+	# la forme dit aussi l'état (pas seulement la couleur) : pointe pleine = prêt, pointe creuse = à recharger
+	if p.can_dash:
+		ctl.draw_circle(bc + Vector2(14, -10), 6, col)
+	else:
+		ctl.draw_arc(bc + Vector2(14, -10), 6, 0, TAU, 16, Teintes.ENCRE, 2.0, true)
 	# contour papier : le libellé reste lisible sur un ciel clair comme sur une falaise sombre
 	ctl.draw_string_outline(h.nunito, bc + Vector2(26, 7), BRUSH_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(Game.PAPER, 0.85))
-	ctl.draw_string(h.nunito, bc + Vector2(26, 7), BRUSH_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Game.INK, 0.95 if p.can_dash else 0.5))
+	ctl.draw_string(h.nunito, bc + Vector2(26, 7), BRUSH_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Game.INK, 0.95 if p.can_dash else 0.8))
 
 
 static func _draw_boss_bar(h: CanvasLayer, ctl: Control, b: Variant) -> void:
@@ -79,8 +84,9 @@ static func _draw_boss_bar(h: CanvasLayer, ctl: Control, b: Variant) -> void:
 		ctl.draw_rect(r, Color(0.2, 0.2, 0.26, 0.85))
 		if i < b.hp:
 			ctl.draw_rect(r.grow(-2), Color(0.62, 0.62, 0.68))
-		else:
+		else:   # case repeinte : sa couleur, et un trait d'encre en travers (pas seulement la couleur)
 			ctl.draw_rect(r.grow(-2), Game.PALETTE[i % 5])
+			ctl.draw_line(r.position + Vector2(4, r.size.y - 3), r.end - Vector2(4, r.size.y - 3), Game.INK, 2.0, true)
 
 
 ## Gouttes et pigments, en haut à droite.
