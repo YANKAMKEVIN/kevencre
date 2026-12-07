@@ -32,7 +32,7 @@ func test_tableaux_reutilises() -> void:
 	eq(l.hud.heart_pts.size(), 16, "cœurs : un seul tableau de 16 points")
 	eq(l.hud.heart_ring.size(), 17, "contour des cœurs vides : 17 points")
 	check(l.hud.heart_pts[0] != Vector2.ZERO, "les cœurs sont dessinés")
-	check(l.hud.nunito != null and l.hud.cinzel != null, "polices chargées une fois")
+	check(l.hud.police != null and l.hud.lettrage != null, "polices chargées une fois")
 
 
 func test_menu_pause_au_clavier() -> void:
@@ -44,6 +44,10 @@ func test_menu_pause_au_clavier() -> void:
 	eq(l.hud.pause_i, 1, "flèche bas : choix suivant")
 	eq(l.hud.pause_btns[1].text, "›  Revenir au chevalet", "le choix courant est marqué")
 	eq(l.hud.pause_btns[0].text, "Reprendre", "l'ancien choix n'est plus marqué")
+	check(l.hud.pause_marques[1].visible and not l.hud.pause_marques[0].visible, "le lavis passe sous le choix courant (sa forme, pas seulement sa couleur)")
+	for b in l.hud.pause_btns:   # la cible au doigt est le cadre du libellé (≥ 44 points sur le plus petit téléphone)
+		var r: Rect2 = b.get_parent().get_global_rect()
+		check(r.size.y * 320.0 / 720.0 >= 44.0 and r.size.x * 320.0 / 720.0 >= 44.0, "pause, « %s » : cible de %.0f points de haut" % [b.text, r.size.y * 320.0 / 720.0])
 	await press("move_up")
 	await press("move_up")
 	eq(l.hud.pause_i, 2, "flèche haut depuis le premier : le dernier choix")

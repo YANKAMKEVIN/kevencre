@@ -264,7 +264,7 @@ func cause_de_la_chute() -> String:
 func _on_died() -> void:
 	var raison := Praise.echec(cause_de_la_chute())
 	cause_forcee = ""
-	hud.carte.montrer([[raison[0], 34, hud.cinzel, Teintes.CHOIX], [raison[1], 21, null, Teintes.ENCRE], [Praise.REPRISE, 19, null, Teintes.ENCRE]])
+	hud.carte.montrer([[raison[0], 34, hud.lettrage, Teintes.CHOIX], [raison[1], 21, null, Teintes.ENCRE], [Praise.REPRISE, 19, null, Teintes.ENCRE]])
 	shake(14)
 	await get_tree().create_timer(0.9).timeout
 	await Game.main.flash_fade(0.3, 0.45)
@@ -319,9 +319,9 @@ func _carte_victoire() -> void:
 		"pigments": Game.pigment_count() - int(d.get("pigments", Game.pigment_count())),
 	}
 	hud.carte.montrer([
-		[Praise.titre(num * 7 + Game.deaths + int(Game.time)), 40, hud.cinzel, Teintes.CHOIX],
+		[Praise.titre(num * 7 + Game.deaths + int(Game.time)), 40, hud.lettrage, Teintes.CHOIX],
 		[Praise.phrase(s), 22, null, Teintes.ENCRE],
-		[Praise.prochaine(num, Game.CHAPTERS[mini(num + 1, 4)]), 22, hud.cinzel, Teintes.ENCRE],
+		[Praise.prochaine(num, Game.CHAPTERS[mini(num + 1, 4)]), 22, hud.lettrage, Teintes.ENCRE],
 	])
 
 # ------------------------------------------------------------------ boss

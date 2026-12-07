@@ -12,17 +12,7 @@ var mouvement_reduit := false
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Teintes.PANNEAU
-	sb.border_color = Color(Teintes.ENCRE, 0.9)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(16)
-	sb.content_margin_left = 30
-	sb.content_margin_right = 30
-	sb.content_margin_top = 16
-	sb.content_margin_bottom = 16
-	sb.shadow_color = Color(0, 0, 0, 0.25)
-	sb.shadow_size = 8
+	var sb: StyleBox = load("res://scripts/encre/Encre.gd").feuille(30, 18)   # papier de riz
 	add_theme_stylebox_override("panel", sb)
 	boite = VBoxContainer.new()
 	boite.mouse_filter = Control.MOUSE_FILTER_IGNORE

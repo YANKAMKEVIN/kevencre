@@ -134,16 +134,23 @@ func placer() -> void:
 
 ## Disque d'encre aquarelle, bord plus soutenu ; opacité `a` (plus forte quand le bouton est appuyé).
 static func _disque(r: float, a: float) -> ImageTexture:
+	# Ensō : un cercle tracé d'un seul coup de pinceau (plein en haut à gauche, sec et ouvert en bas à
+	# droite) autour d'un lavis clair de papier de riz. Peint une fois, au démarrage.
 	var n := int(ceil(r * 2))
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	var c := Vector2(r, r)
+	var papier := Color("#F4F0E6")
+	var encre := Color("#111111")
 	for y in n:
 		for x in n:
-			var t := Vector2(x + 0.5, y + 0.5).distance_to(c) / r
+			var v := Vector2(x + 0.5, y + 0.5) - c
+			var t := v.length() / r
+			var ang := fposmod(v.angle() + 2.4, TAU) / TAU   # 0 : début du pinceau, 1 : sa fin
+			var epais := lerpf(0.16, 0.05, ang)
+			var pinceau := 1.0 if t > 1.0 - epais - 0.04 and t < 0.96 and ang < 0.93 else 0.0
 			var alpha := clampf((1.0 - t) * r, 0.0, 1.0)   # bord lissé sur un pixel
-			var bord := 1.0 if t > 0.9 else 0.0
-			var col := Game.PAPER.lerp(Game.INK, 0.15 + 0.6 * bord)
-			col.a = alpha * (a + 0.35 * bord)
+			var col := papier.lerp(encre, 0.82 * pinceau)
+			col.a = alpha * (a + (0.55 - 0.25 * ang) * pinceau)
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
 
@@ -155,7 +162,7 @@ class _Icone extends Node2D:
 
 	func _draw() -> void:
 		var k := r * 0.36
-		var encre := Game.INK
+		var encre := Color("#111111")
 		match symbole:
 			"gauche", "droite", "haut", "bas":
 				var dir := {"gauche": Vector2.LEFT, "droite": Vector2.RIGHT, "haut": Vector2.UP, "bas": Vector2.DOWN}[symbole] as Vector2
