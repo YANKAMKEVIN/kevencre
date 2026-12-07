@@ -44,6 +44,9 @@ func _ready() -> void:
 		tc.name = "TouchControls"
 		add_child(tc)
 	for a in args:
+		if a.begins_with("--vitrine"):   # captures fixes de l'interface (tools/Vitrine.gd)
+			add_child(load("res://tools/Vitrine.gd").new())
+			return
 		if a.begins_with("--shots") or a.begins_with("--test"):
 			var t: Node = load("res://tools/AutoTest.gd").new()
 			t.name = "AutoTest"
