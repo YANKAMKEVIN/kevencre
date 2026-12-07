@@ -47,8 +47,12 @@ func _contraste(l: Label) -> float:
 		return Vision.contraste_pire(fg, l.get_theme_color("font_outline_color"))
 	var p := l.get_parent()
 	while p != null:
+		if p.has_meta("fond"):   # décor de l'habillage (rouleau) : la couleur sur laquelle le texte se lit
+			return Vision.contraste_pire(fg, p.get_meta("fond"))
 		if p is PanelContainer:
 			var sb := (p as PanelContainer).get_theme_stylebox("panel")
+			if sb.has_meta("fond"):   # boîte peinte de l'habillage (papier, sceau, bande)
+				return Vision.contraste_pire(fg, sb.get_meta("fond"))
 			if sb is StyleBoxFlat:
 				return Vision.contraste_pire(fg, (sb as StyleBoxFlat).bg_color)
 		p = p.get_parent()
@@ -154,7 +158,7 @@ func test_carte_de_victoire() -> void:
 	await phys(2)
 
 
-## Parcours d'un nouveau joueur au doigt : titre -> « Jouer » -> conte -> « Passer » -> chapitre 1,
+## Parcours d'un nouveau joueur au doigt : titre -> « Peindre » -> conte -> « Passer » -> chapitre 1,
 ## puis la main fantôme désigne la flèche droite ; un toucher à travers la main fait courir Sépia.
 func test_nouveau_joueur_au_doigt() -> void:
 	var tc: CanvasLayer = TouchControls.new()
@@ -169,7 +173,7 @@ func test_nouveau_joueur_au_doigt() -> void:
 	await until(func() -> bool: return not Game.main.busy and Game.main.current != null, 120)
 	var titre: Control = Game.main.current.get_child(0)
 	await get_tree().process_frame
-	eq(titre.labels[0].text, "Jouer", "nouveau joueur : « Jouer »")
+	eq(titre.labels[0].text, "Peindre", "nouveau joueur : « Peindre »")
 	await _toucher(titre.boutons[0])
 	touchers += 1
 	await until(func() -> bool: return not Game.main.busy and Game.main.current != null and Game.main.current.get_child_count() > 0 and Game.main.current.get_child(0).has_method("_jouer"), 240)

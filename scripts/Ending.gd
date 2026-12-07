@@ -5,6 +5,7 @@ extends Control
 const Praise := preload("res://scripts/hud/Praise.gd")
 const Teintes := preload("res://scripts/hud/Teintes.gd")
 const Bouton := preload("res://scripts/title/TitleButtons.gd")
+const Encre := preload("res://scripts/encre/Encre.gd")
 
 var t := 0.0
 var cool := 2.0
@@ -24,15 +25,7 @@ func _ready() -> void:
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(bg)
 	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.97, 0.94, 0.87, 0.9)
-	sb.border_color = Game.INK
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(16)
-	sb.content_margin_left = 34
-	sb.content_margin_right = 34
-	sb.content_margin_top = 22
-	sb.content_margin_bottom = 22
+	var sb := Encre.feuille(38, 26)
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.position = Vector2(-390, -300)
@@ -43,7 +36,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "Les couleurs sont revenues"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_override("font", load("res://fonts/Cinzel.ttf"))
+	title.add_theme_font_override("font", Encre.police_grasse(40))
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", Teintes.CHOIX)
 	v.add_child(title)
@@ -52,7 +45,7 @@ func _ready() -> void:
 	story.custom_minimum_size = Vector2(700, 0)
 	story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	story.add_theme_font_size_override("font_size", 21)
-	story.add_theme_color_override("font_color", Game.INK)
+	story.add_theme_color_override("font_color", Teintes.ENCRE)
 	if all:
 		story.text = "Avec les cinq pigments légendaires, Sépia peignit un lever de soleil si vif que le vieux peintre ouvrit les yeux. Il sourit, trempa son pinceau dans la petite goutte d'encre... et se remit au travail. Le Délaveur, redevenu simple pot d'eau claire, chante désormais près du chevalet."
 	else:
@@ -61,14 +54,14 @@ func _ready() -> void:
 	var stats := Label.new()
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats.add_theme_font_size_override("font_size", 22)
-	stats.add_theme_color_override("font_color", Game.INK)
+	stats.add_theme_color_override("font_color", Teintes.ENCRE)
 	stats.text = "Temps : %s     Chutes : %d\nGouttes d'encre : %d     Pigments légendaires : %d / 5" % [Game.format_time(Game.time), Game.deaths, Game.drops, Game.pigment_count()]
 	v.add_child(stats)
 	var thanks := Label.new()
 	thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	thanks.add_theme_font_override("font", load("res://fonts/Cinzel.ttf"))
+	thanks.add_theme_font_override("font", Encre.police(24))
 	thanks.add_theme_font_size_override("font_size", 24)
-	thanks.add_theme_color_override("font_color", Color(Game.INK, 0.8))
+	thanks.add_theme_color_override("font_color", Color(Teintes.ENCRE, 0.8))
 	thanks.text = "Merci d'avoir joué !\nKevencre · un jeu original pour Kevin"
 	v.add_child(thanks)
 	var suite := Label.new()
@@ -79,10 +72,7 @@ func _ready() -> void:
 	suite.add_theme_color_override("font_color", Teintes.CHOIX)
 	suite.text = Praise.apres_la_fin(Game.pigment_count(), 5)
 	v.add_child(suite)
-	var gras := FontVariation.new()
-	gras.base_font = load("res://fonts/Cinzel.ttf")
-	gras.variation_embolden = 0.9
-	retour = Bouton.creer("Écran titre", true, gras)
+	retour = Bouton.creer("Écran titre", true)
 	retour.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	retour.custom_minimum_size = Vector2(420, Bouton.CIBLE)
 	retour.gui_input.connect(func(ev: InputEvent) -> void:

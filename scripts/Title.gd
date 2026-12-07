@@ -1,17 +1,20 @@
 extends Control
-## Écran titre de Kevencre : un seul gros bouton d'action (« Jouer », ou « Continuer » avec le chapitre),
-## centré à 73 % de la hauteur ; les autres choix sont des boutons discrets en dessous.
-## Les fenêtres (chapitres, commandes) s'ouvrent par-dessus, avec un voile sombre.
+## Écran titre de Kevencre : le menu est un rouleau suspendu, peint à l'encre de Chine. Un seul bouton
+## d'action, le sceau rouge (« Peindre », ou « Continuer » avec le chapitre), centré à 73 % de la hauteur ;
+## les autres choix sont des bandes de papier collées en dessous. Les fenêtres (chapitres, commandes)
+## sont des feuilles de papier de riz posées par-dessus, avec un voile d'encre.
 
 const Teintes := preload("res://scripts/hud/Teintes.gd")
 const Bouton := preload("res://scripts/title/TitleButtons.gd")
+const Encre := preload("res://scripts/encre/Encre.gd")
+const Marque := preload("res://scripts/encre/Marque.gd")
 ## Centre du bouton principal : 73 % de la hauteur (grille : entre 72 et 79 %), à 30 % de la largeur
 ## (à gauche de Sépia, qui court au milieu de la peinture du titre).
 const PRINCIPAL_Y := 0.73
 const PRINCIPAL_X := 0.3
 const CHAPITRES := ["Chapitre 1 · Les Prés Délavés", "Chapitre 2 · La Forêt d'Aquarelle", "Chapitre 3 · Les Falaises d'Ocre", "Chapitre 4 · Le Délaveur", "Retour"]
 
-var items := ["Jouer", "Chapitres", "Commandes", "Quitter"]
+var items := ["Peindre", "Chapitres", "Commandes", "Quitter"]
 var sel := 0
 var mode := "main"     # main, chapters, help
 var labels: Array = []    # libellé de chaque choix, dans l'ordre du clavier
@@ -23,20 +26,17 @@ var chap_list: VBoxContainer
 var voile: ColorRect
 var help: PanelContainer
 var t := 0.0
-var cinzel: Font
-var cinzel_gras: FontVariation
 var motes: Array = []
-var _souligne := PackedVector2Array()
+var rouleau: Panel          # le rouleau suspendu, derrière le titre et le menu principal
+var titre_box: VBoxContainer
+var lavis_sceau: Control
+var deco: Control
+var cachet: PanelContainer    # le lavis qui s'imbibe sous le sceau quand il est le choix courant
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	set_deferred("size", get_viewport_rect().size)
 	get_viewport().size_changed.connect(_on_vp)
-	cinzel = load("res://fonts/Cinzel.ttf")
-	cinzel_gras = FontVariation.new()
-	cinzel_gras.base_font = cinzel
-	cinzel_gras.variation_embolden = 0.9
-	_souligne.resize(12)
 	var bg := TextureRect.new()
 	if ResourceLoader.exists("res://art/titre.png"):
 		bg.texture = load("res://art/titre.png")
@@ -44,13 +44,35 @@ func _ready() -> void:
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(bg)
-	var deco := Control.new()
+	deco = Control.new()
 	deco.set_anchors_preset(Control.PRESET_FULL_RECT)
 	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(deco)
 	deco.draw.connect(_deco.bind(deco))
-	add_child(_titre("KEVENCRE", 118, Teintes.ENCRE, 18, 70))
-	add_child(_titre("la dernière goutte d'encre", 30, Teintes.CHOIX, 10, 215))
+	rouleau = Panel.new()
+	rouleau.add_theme_stylebox_override("panel", Encre.rouleau())
+	rouleau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rouleau.set_meta("fond", Teintes.PAPIER)
+	add_child(rouleau)
+	titre_box = VBoxContainer.new()
+	titre_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	titre_box.add_theme_constant_override("separation", 0)
+	var nom := Encre.libelle("Kevencre", 104, Teintes.ENCRE, true)
+	var sous := Encre.libelle("la dernière goutte d'encre", 28, Teintes.CHOIX)
+	for l in [nom, sous]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		titre_box.add_child(l)
+	rouleau.add_child(titre_box)
+	cachet = PanelContainer.new()   # le cachet du peintre, à côté du titre
+	cachet.add_theme_stylebox_override("panel", Encre.sceau())
+	cachet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cachet.rotation = -0.06
+	var k := Encre.libelle("K", 34, Teintes.TEXTE_ACTION, true)
+	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cachet.add_child(k)
+	rouleau.add_child(cachet)
+	lavis_sceau = Marque.new()
+	add_child(lavis_sceau)
 	menu_panel = Control.new()
 	menu_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -77,9 +99,7 @@ func _ready() -> void:
 	help.set_anchors_preset(Control.PRESET_CENTER)
 	help.position = Vector2(-380, -190)
 	help.custom_minimum_size = Vector2(760, 0)
-	var hl := Label.new()
-	hl.add_theme_font_size_override("font_size", 21)
-	hl.add_theme_color_override("font_color", Teintes.ENCRE)
+	var hl := Encre.libelle("", 21)
 	hl.text = "Courir : ← → ou A / D (Q sur clavier AZERTY)   ·   manette : croix ou stick\nSauter : Espace, C ou K   ·   manette : A\n   (maintenir pour sauter plus haut, sauter contre un mur pour rebondir)\nTrait d'encre : X, J ou Maj + direction   ·   manette : X ou RB\n   (8 directions, ton trait devient une plateforme un instant)\nPasser les dialogues : Espace ou Entrée\nPause : Échap ou P\n\nAstuce : le Trait d'encre se recharge en touchant le vrai sol,\nles fleurs-ressorts et les gouttes rouges.  Repeindre une Tache aussi !"
 	if TouchControls.voulues():
 		hl.text += "\n\nAu doigt : flèches à gauche, saut, Trait d'encre (»») et action (◎) à droite, pause en haut au milieu ;\ntouche un choix pour le valider, touche ce panneau pour le fermer."
@@ -90,15 +110,7 @@ func _ready() -> void:
 			_fermer_aide())
 	help.visible = false
 	add_child(help)
-	var trace := Control.new()
-	trace.set_anchors_preset(Control.PRESET_FULL_RECT)
-	trace.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(trace)
-	trace.draw.connect(_trait.bind(trace))
-	var ver := Label.new()
-	ver.text = "Kevencre · v" + Game.version()
-	ver.add_theme_font_size_override("font_size", 16)
-	ver.add_theme_color_override("font_color", Teintes.ENCRE)
+	var ver := Encre.libelle("Kevencre · v" + Game.version(), 17)
 	ver.add_theme_color_override("font_outline_color", Color(Teintes.PAPIER, 0.9))
 	ver.add_theme_constant_override("outline_size", 6)
 	ver.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -110,32 +122,9 @@ func _ready() -> void:
 	for i in 40:
 		motes.append([Vector2(randf() * 1400, randf() * 800), randf_range(10, 40), randi() % 5, randf() * TAU])
 
-func _titre(texte: String, taille: int, couleur: Color, contour: int, y: float) -> Label:
-	var l := Label.new()
-	l.text = texte
-	l.add_theme_font_override("font", cinzel)
-	l.add_theme_font_size_override("font_size", taille)
-	l.add_theme_color_override("font_color", couleur)
-	l.add_theme_color_override("font_outline_color", Color(Teintes.PAPIER, 0.9))
-	l.add_theme_constant_override("outline_size", contour)
-	l.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	l.position = Vector2(-420, y)
-	l.custom_minimum_size = Vector2(840, 0)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
-
 func _fenetre() -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(Teintes.PAPIER, 0.97)
-	sb.border_color = Teintes.ENCRE
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 30
-	sb.content_margin_right = 30
-	sb.content_margin_top = 18
-	sb.content_margin_bottom = 18
+	var sb := Encre.feuille(30, 22)
 	p.add_theme_stylebox_override("panel", sb)
 	return p
 
@@ -157,7 +146,7 @@ func _build() -> void:
 	var chap := mode == "chapters"
 	if chap:
 		for s in CHAPITRES:
-			_ajouter(Bouton.creer(s, false, cinzel), chap_list)
+			_ajouter(Bouton.creer(s, false), chap_list)
 	else:
 		var list := _main_items()
 		for i in list.size():
@@ -166,10 +155,11 @@ func _build() -> void:
 				var sous := ""
 				if list[0] == "Continuer" and not d.is_empty():
 					sous = "Chapitre %d · %s" % [d["level"], Game.CHAPTERS[mini(int(d["level"]), 4)]]
-				_ajouter(Bouton.creer(list[0], true, cinzel_gras, sous), menu_panel)
+				_ajouter(Bouton.creer(list[0], true, null, sous), menu_panel)
 			else:
-				_ajouter(Bouton.creer(list[i], false, cinzel), rangee)
+				_ajouter(Bouton.creer(list[i], false), rangee)
 	menu_panel.visible = not chap and mode != "help"
+	rouleau.visible = menu_panel.visible
 	chap_panel.visible = chap
 	voile.visible = mode != "main"
 	sel = 0
@@ -192,15 +182,31 @@ func _placer() -> void:
 		p.position = Vector2(cx - p.size.x / 2, vue.y * PRINCIPAL_Y - p.size.y / 2)
 		rangee.size = rangee.get_combined_minimum_size()
 		var x := clampf(cx - rangee.size.x / 2, 24, maxf(24, vue.x - rangee.size.x - 24))
-		rangee.position = Vector2(x, minf(p.position.y + p.size.y + 14, vue.y - rangee.size.y - 10))
+		rangee.position = Vector2(x, minf(p.position.y + p.size.y + 14, vue.y - rangee.size.y - 26))
+		_placer_rouleau(vue, p)
 	chap_panel.size = chap_panel.get_combined_minimum_size()
 	chap_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	chap_panel.position = (vue - chap_panel.size) / 2
 
+## Le rouleau tient le titre, le sceau et la rangée ; il pend du haut de l'écran presque jusqu'en bas.
+func _placer_rouleau(vue: Vector2, p: Control) -> void:
+	var g := minf(p.position.x, rangee.position.x) - 52
+	var d := maxf(p.position.x + p.size.x, rangee.position.x + rangee.size.x) + 52
+	rouleau.position = Vector2(maxf(4, g), 10)
+	rouleau.size = Vector2(minf(d, vue.x - 4) - rouleau.position.x, vue.y - 18)
+	titre_box.size = Vector2(rouleau.size.x, 0)
+	titre_box.position = Vector2(0, maxf(56, p.position.y * 0.5 - 70))
+	cachet.size = cachet.get_combined_minimum_size()
+	cachet.position = Vector2(rouleau.size.x - cachet.size.x - 70, titre_box.position.y + 150)
+	lavis_sceau.position = p.position + Vector2(-18, 20)   # coup de pinceau sous le sceau, décalé en bas
+	lavis_sceau.size = p.size + Vector2(56, -8)
+
+
 func _refresh() -> void:
 	for i in labels.size():
 		var on := i == sel
-		Bouton.marquer(boutons[i], on)   # bord épais + soulignement (_trait) : pas seulement une couleur
+		Bouton.marquer(boutons[i], on)   # un lavis sous le choix : pas seulement une couleur
+	lavis_sceau.allumer(mode == "main" and sel == 0)
 
 func _process(delta: float) -> void:
 	t += delta
@@ -209,9 +215,7 @@ func _process(delta: float) -> void:
 		m[0].x += sin(t + m[3]) * 10 * delta
 		if m[0].y < -20:
 			m[0].y = 820
-	for c in get_children():
-		if c is Control and c.draw.get_connections().size() > 0:
-			c.queue_redraw()
+	deco.queue_redraw()
 	if mode == "help":
 		if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_cancel"):
 			_fermer_aide()
@@ -262,7 +266,7 @@ func _choose() -> void:
 				var n := Game.load_game()
 				if n > 0:
 					Game.main.goto("level", n)
-			"Jouer", "Nouvelle partie":
+			"Peindre", "Nouvelle partie":
 				Game.new_game()
 				Game.main.goto("intro")
 			"Chapitres":
@@ -289,22 +293,6 @@ func _deco(c: Control) -> void:
 	for m in motes:
 		var col: Color = Game.PALETTE[m[2]]
 		c.draw_circle(m[0], 3 + sin(t * 2 + m[3]) * 1.5, Color(col, 0.55))
-
-## Soulignement à l'encre sous le choix courant (repère de forme, en plus de la couleur et du bord),
-## dessiné par-dessus les boutons dans un tableau réutilisé.
-func _trait(c: Control) -> void:
-	if mode == "help" or labels.size() <= sel or not is_instance_valid(labels[sel]):
-		return
-	var l: Label = labels[sel]
-	var r := l.get_global_rect()
-	var w := minf(r.size.x, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
-	var cx := r.get_center().x
-	var y := r.end.y - 2
-	for i in 12:
-		var f := i / 11.0
-		_souligne[i] = Vector2(cx - w / 2 - 6 + f * (w + 12), y + sin(f * 9 + t * 4) * 1.5)
-	var action: bool = boutons[sel].get_meta("action", false)
-	c.draw_polyline(_souligne, Teintes.TEXTE_ACTION if action else Color(Teintes.CHOIX, 0.85), 4.0, true)
 
 func _on_vp() -> void:
 	set_deferred("size", get_viewport_rect().size)
