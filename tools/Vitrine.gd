@@ -41,6 +41,17 @@ func _ready() -> void:
 	lvl.hud._set_pause(true)
 	await _attendre(0.4)
 	await _shot("4_pause")
+	lvl.hud._set_pause(false)
+	lvl.hud.say([load("res://scripts/level/LevelStory.gd").SHRINE[2]])   # une vraie réplique du jeu
+	await _attendre(2.0)
+	await _shot("5_dialogue")
+	lvl.hud._advance()
+	main.goto("intro")
+	await _attendre(1.6)
+	await _shot("6_conte")
+	main.goto("ending")
+	await _attendre(4.0)
+	await _shot("7_fin")
 	get_tree().quit()
 
 
