@@ -1,10 +1,12 @@
 extends CanvasLayer
 ## Interface : vies, Trait d'encre, gouttes, panneaux, dialogues, pause.
-## Le dessin des jauges est dans hud/HudDraw.gd.
+## Le dessin des jauges est dans hud/HudDraw.gd. Habillage « encre de Chine » (encre/Encre.gd) : consignes
+## et dialogues sur papier de riz, nom de qui parle sur un sceau, pause sur un rouleau suspendu.
 
 const HudDraw := preload("res://scripts/hud/HudDraw.gd")
 const Carte := preload("res://scripts/hud/Carte.gd")
 const Teintes := preload("res://scripts/hud/Teintes.gd")
+const Encre := preload("res://scripts/encre/Encre.gd")
 const PAUSE_ITEMS := ["Reprendre", "Revenir au chevalet", "Écran titre"]
 
 signal dialogue_done
@@ -28,13 +30,15 @@ var dlg_cool := 0.0
 var pause_box: PanelContainer
 var carte: PanelContainer   # victoire d'un chapitre ou chute (Carte.gd)
 var pause_btns: Array = []
+var pause_marques: Array = []   # lavis sous chaque choix de la pause (Encre.marque)
 var pause_i := 0
 var paused := false
 var t := 0.0
-var cinzel: Font
+var lettrage: Font   # Yuji Syuku chargée d'encre : titres des cartes et des bandeaux
 var shown_hp := 5.0
 # dessin (HudDraw) : police, tableaux réutilisés, texte des gouttes refait quand il change
-var nunito: Font
+var police: Font
+var bande: StyleBox
 var heart_pts := PackedVector2Array()
 var heart_ring := PackedVector2Array()
 var tip_pts := PackedVector2Array()
@@ -44,7 +48,7 @@ var drops_text := ""
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	cinzel = load("res://fonts/Cinzel.ttf")
+	lettrage = Encre.police_grasse(36)
 	HudDraw.init(self)
 	ctl = Control.new()
 	ctl.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -52,7 +56,7 @@ func _ready() -> void:
 	add_child(ctl)
 	ctl.draw.connect(_draw_hud)
 	# panneau d'aide
-	hint_panel = _panel()
+	hint_panel = _panel(Encre.consigne())
 	hint_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint_panel.position = Vector2(-380, -150)
 	hint_panel.custom_minimum_size = Vector2(760, 0)
@@ -76,7 +80,7 @@ func _ready() -> void:
 	toast_box.position = Vector2(-330, 90)
 	toast_box.custom_minimum_size = Vector2(660, 0)
 	var v := VBoxContainer.new()
-	toast_title = _label(26, cinzel)
+	toast_title = _label(26, true)
 	toast_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_text = _label(19)
 	toast_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -88,17 +92,20 @@ func _ready() -> void:
 	toast_box.modulate.a = 0
 	add_child(toast_box)
 	# dialogue
-	dlg = _panel(Color(0.97, 0.94, 0.87, 0.97))
+	dlg = _panel()
 	dlg.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	dlg.position = Vector2(-440, -210)
 	dlg.custom_minimum_size = Vector2(880, 170)
 	var dv := VBoxContainer.new()
-	dlg_name = _label(24, cinzel)
-	dlg_name.add_theme_color_override("font_color", Color(0.65, 0.2, 0.18))
+	dlg_name = _label(23, true)   # qui parle : son nom sur un sceau rouge
+	dlg_name.add_theme_color_override("font_color", Teintes.TEXTE_ACTION)
+	var cachet := _panel(Encre.sceau())
+	cachet.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cachet.add_child(dlg_name)
 	dlg_text = _label(22)
 	dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dlg_text.custom_minimum_size = Vector2(840, 0)
-	dv.add_child(dlg_name)
+	dv.add_child(cachet)
 	dv.add_child(dlg_text)
 	dlg.add_child(dv)
 	dlg.visible = false
@@ -106,14 +113,14 @@ func _ready() -> void:
 	dlg.gui_input.connect(_tap_dialogue)
 	add_child(dlg)
 	# pause
-	pause_box = _panel(Color(0.97, 0.94, 0.87, 0.97))
+	pause_box = _panel(Encre.rouleau(56, 60))
 	pause_box.set_anchors_preset(Control.PRESET_CENTER)
-	pause_box.position = Vector2(-200, -150)
-	pause_box.custom_minimum_size = Vector2(400, 300)
+	pause_box.position = Vector2(-240, -238)
+	pause_box.custom_minimum_size = Vector2(480, 500)
 	var pv := VBoxContainer.new()
 	pv.alignment = BoxContainer.ALIGNMENT_CENTER
-	pv.add_theme_constant_override("separation", 14)
-	var pt := _label(34, cinzel)
+	pv.add_theme_constant_override("separation", 0)
+	var pt := _label(44, true)
 	pt.text = "Pause"
 	pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(pt)
@@ -121,11 +128,15 @@ func _ready() -> void:
 		var l := _label(24)
 		l.text = s
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.custom_minimum_size = Vector2(0, 56)   # cible au doigt
+		l.custom_minimum_size = Vector2(380, 100)   # cible au doigt : 44 points sur le plus petit téléphone
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.mouse_filter = Control.MOUSE_FILTER_STOP
-		l.gui_input.connect(_tap_pause.bind(pause_btns.size()))
-		pv.add_child(l)
+		var choix := PanelContainer.new()   # la cible au doigt : le libellé et son lavis
+		choix.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		choix.mouse_filter = Control.MOUSE_FILTER_STOP
+		choix.gui_input.connect(_tap_pause.bind(pause_btns.size()))
+		pause_marques.append(Encre.marque(choix))
+		choix.add_child(l)
+		pv.add_child(choix)
 		pause_btns.append(l)
 	pause_box.add_child(pv)
 	pause_box.visible = false
@@ -136,29 +147,18 @@ func _ready() -> void:
 	carte.custom_minimum_size = Vector2(680, 0)
 	add_child(carte)
 
-func _panel(bg := Color(0.97, 0.94, 0.87, 0.93)) -> PanelContainer:
+func _panel(sb: StyleBox = Encre.feuille(24, 14)) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = Color(0.2, 0.18, 0.3, 0.9)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 22
-	sb.content_margin_right = 22
-	sb.content_margin_top = 14
-	sb.content_margin_bottom = 14
-	sb.shadow_color = Color(0, 0, 0, 0.25)
-	sb.shadow_size = 8
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
-func _label(size: int, font: Font = null) -> Label:
+func _label(size: int, titre := false) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color(0.17, 0.15, 0.25))
-	if font:
-		l.add_theme_font_override("font", font)
+	l.add_theme_color_override("font_color", Teintes.ENCRE)
+	if titre:
+		l.add_theme_font_override("font", Encre.police(size, true))
 	return l
 
 # ------------------------------------------------------------------ messages
@@ -180,15 +180,15 @@ func hide_hint(who: Variant) -> void:
 func banner(top: String, title: String) -> void:
 	for c in banner_box.get_children():
 		c.queue_free()
-	var a := _label(24, cinzel)
+	var a := _label(24, true)
 	a.text = top
 	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var b := _label(52, cinzel)
+	var b := _label(52, true)
 	b.text = title
 	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.add_theme_color_override("font_outline_color", Color(0.97, 0.94, 0.87))
+	b.add_theme_color_override("font_outline_color", Teintes.PAPIER)
 	b.add_theme_constant_override("outline_size", 10)
-	a.add_theme_color_override("font_outline_color", Color(0.97, 0.94, 0.87))
+	a.add_theme_color_override("font_outline_color", Teintes.PAPIER)
 	a.add_theme_constant_override("outline_size", 8)
 	banner_box.add_child(a)
 	banner_box.add_child(b)
@@ -308,6 +308,7 @@ func _tap_dialogue(ev: InputEvent) -> void:
 func _set_pause(on: bool) -> void:
 	paused = on
 	pause_box.visible = on
+	hint_panel.visible = not on   # la consigne se range derrière le rouleau
 	pause_i = 0
 	_refresh_pause()
 	get_tree().paused = on
@@ -316,8 +317,9 @@ func _set_pause(on: bool) -> void:
 ## Choix du menu pause : le texte n'est refait que quand la sélection change (pas à chaque image).
 func _refresh_pause() -> void:
 	for i in 3:
-		pause_btns[i].add_theme_color_override("font_color", Color(0.75, 0.22, 0.2) if i == pause_i else Color(0.17, 0.15, 0.25))
+		pause_btns[i].add_theme_color_override("font_color", Teintes.ENCRE)   # sur le lavis, l'encre se lit mieux que le rouge
 		pause_btns[i].text = ("›  " if i == pause_i else "") + PAUSE_ITEMS[i]
+		pause_marques[i].allumer(i == pause_i and paused)
 
 func _draw_hud() -> void:
 	HudDraw.draw(self)

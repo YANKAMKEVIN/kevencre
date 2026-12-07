@@ -1,19 +1,24 @@
 extends RefCounted
 ## Couleurs de l'interface (titre, HUD, fins) et calcul du contraste (WCAG), en logique pure.
-## Une seule couleur d'action (le vermillon des boutons principaux) ; texte à l'encre sur papier crème.
+## Palette « encre de Chine » : papier de riz, encre, sceau rouge, lavis. Une seule couleur d'action
+## (le rouge du sceau) ; texte à l'encre sur papier de riz.
 
-const ENCRE := Color(0.16, 0.15, 0.27)
-const PAPIER := Color(0.97, 0.94, 0.87)
-const PANNEAU := Color(0.97, 0.94, 0.87, 0.92)
-## Le seul bouton d'action d'un écran : fond vermillon, texte crème en gras, contour sombre.
-const ACTION := Color(0.68, 0.19, 0.17)
-const ACTION_BORD := Color(0.33, 0.08, 0.07)
-const TEXTE_ACTION := Color(1.0, 0.98, 0.94)
-## Choix courant d'une liste (avec un repère de forme en plus : « › », soulignement, bord épais).
-const CHOIX := Color(0.66, 0.18, 0.16)
+const ENCRE := Color("#111111")
+const PAPIER := Color("#F4F0E6")
+const PANNEAU := Color("#F4F0E6")
+## Lavis (encre diluée) : décor seulement, jamais pour un texte (3,1:1 sur le papier).
+const LAVIS := Color("#8C8C86")
+## Bande de papier collée des choix secondaires, un ton sous le papier de riz.
+const BANDE := Color("#E6E1D5")
+## Le seul bouton d'action d'un écran : le sceau rouge, texte papier de riz.
+const ACTION := Color("#C3272B")
+const ACTION_BORD := Color("#5E1013")
+const TEXTE_ACTION := Color("#F4F0E6")
+## Choix courant et titres en rouge : le rouge du sceau un peu plus chargé (lisible sur papier translucide).
+const CHOIX := Color("#A11E22")
 ## Trait d'encre chargé ou vide (HUD) : la forme change aussi (pointe pleine ou creuse).
-const TRAIT_PRET := Color(0.86, 0.25, 0.22)
-const TRAIT_VIDE := Color(0.6, 0.58, 0.62)
+const TRAIT_PRET := Color("#C3272B")
+const TRAIT_VIDE := Color("#8C8C86")
 const CONTRASTE_MIN := 4.5
 
 

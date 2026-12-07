@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ds43pw8ohjtj4"
-path="res://.godot/imported/Nunito.ttf-d536875f89a68c259fdb2858442415ee.fontdata"
+uid="uid://cyas0763xk3eh"
+path="res://.godot/imported/YujiSyuku.ttf-f910149a0ddb2cc68d18e567e8ad0d74.fontdata"
 
 [deps]
 
-source_file="res://fonts/Nunito.ttf"
-dest_files=["res://.godot/imported/Nunito.ttf-d536875f89a68c259fdb2858442415ee.fontdata"]
+source_file="res://fonts/YujiSyuku.ttf"
+dest_files=["res://.godot/imported/YujiSyuku.ttf-f910149a0ddb2cc68d18e567e8ad0d74.fontdata"]
 
 [params]
 

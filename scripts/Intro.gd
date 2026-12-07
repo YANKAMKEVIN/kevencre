@@ -3,6 +3,7 @@ extends Control
 ## (au plus deux touchers entre l'écran titre et le premier geste de jeu).
 
 const Teintes := preload("res://scripts/hud/Teintes.gd")
+const Encre := preload("res://scripts/encre/Encre.gd")
 const Bouton := preload("res://scripts/title/TitleButtons.gd")
 
 var pages := [
@@ -34,13 +35,10 @@ func _ready() -> void:
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var gras := FontVariation.new()   # traits plus épais : l'encre se lit mieux que son contour
-	gras.base_font = load("res://fonts/Cinzel.ttf")
-	gras.variation_embolden = 0.6
-	label.add_theme_font_override("font", gras)
+	label.add_theme_font_override("font", Encre.police_grasse(30))   # traits chargés : l'encre se lit mieux que son contour
 	label.add_theme_font_size_override("font_size", 30)
-	label.add_theme_color_override("font_color", Game.INK)
-	label.add_theme_color_override("font_outline_color", Color(0.97, 0.94, 0.87, 0.9))
+	label.add_theme_color_override("font_color", Teintes.ENCRE)
+	label.add_theme_color_override("font_outline_color", Color(Teintes.PAPIER, 0.9))
 	label.add_theme_constant_override("outline_size", 8)
 	label.add_theme_constant_override("line_spacing", 10)
 	add_child(label)
@@ -54,12 +52,9 @@ func _ready() -> void:
 	hint.add_theme_color_override("font_color", Teintes.ENCRE)
 	hint.add_theme_color_override("font_outline_color", Color(Teintes.PAPIER, 0.9))
 	hint.add_theme_constant_override("outline_size", 4)
-	var nunito_gras := FontVariation.new()
-	nunito_gras.base_font = load("res://fonts/Nunito.ttf")
-	nunito_gras.variation_embolden = 0.8
-	hint.add_theme_font_override("font", nunito_gras)
+	hint.add_theme_font_override("font", Encre.police_grasse(21))
 	add_child(hint)
-	passer = Bouton.creer("Passer  ›", false, load("res://fonts/Cinzel.ttf"))
+	passer = Bouton.creer("Passer  ›", false)
 	passer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	passer.position = Vector2(-Bouton.CIBLE * 1.4 - 40, 24)
 	passer.gui_input.connect(func(ev: InputEvent) -> void:

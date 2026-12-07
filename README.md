@@ -1,4 +1,4 @@
-# Kevencre · v1.3.0 · la dernière goutte d'encre
+# Kevencre · v1.4.0 · la dernière goutte d'encre
 
 Un jeu de plateforme 2D original, peint à l'aquarelle, fait avec **Godot 4.3**.
 Tranche jouable : 3 chapitres + le combat contre le Délaveur, environ 15 minutes.
@@ -38,12 +38,23 @@ Le trait se recharge en touchant le vrai sol (pas ton propre trait !), sur les f
 Chaque trait prend une couleur différente : outremer, vermillon, ocre, viridian, pourpre.
 
 ## Premiers pas et fins de partie (grille top 10 des jeux mobiles)
-- **Accueil** : un seul gros bouton d'action, « Jouer » (ou « Continuer », avec le chapitre où reprendre), centré à 73 % de la hauteur, 240 × 52 points au moins sur le plus petit téléphone ; « Nouvelle partie », « Chapitres », « Commandes » et « Quitter » sont des boutons discrets en dessous. Les fenêtres (chapitres, commandes) s'ouvrent par-dessus, avec un voile sombre.
-- **Avant de jouer** : deux touchers au plus (« Jouer », puis « Passer » sur le conte).
+- **Accueil** : un seul gros bouton d'action, le sceau rouge « Peindre » (ou « Continuer », avec le chapitre où reprendre), centré à 73 % de la hauteur, 240 × 52 points au moins sur le plus petit téléphone ; « Nouvelle partie », « Chapitres », « Commandes » et « Quitter » sont des bandes de papier en dessous. Les fenêtres (chapitres, commandes) s'ouvrent par-dessus, avec un voile d'encre.
+- **Avant de jouer** : deux touchers au plus (« Peindre », puis « Passer » sur le conte).
 - **Premier geste guidé** (au doigt, chapitre 1) : une main fantôme mime un appui sur la flèche droite, qui reste éclairée pendant que le reste s'assombrit ; le toucher passe à travers la main. Dès que Sépia a couru ou sauté, la main s'en va pour de bon (drapeau `guide` de la sauvegarde). Logique pure : `scripts/hud/Guide.gd`.
 - **Victoire d'un chapitre** : une carte dont les lignes arrivent toutes les 300 ms : un titre qui change (7 titres), une phrase qui nomme la performance (temps, chutes, gouttes, pigments), puis le chapitre suivant. **Chute** : une carte courte dit pourquoi (vide, ronces, ennemi, Délaveur) ; Sépia repart seule du dernier chevalet. Textes : `scripts/hud/Praise.gd`.
 - **Fin** : les éléments arrivent en file, ce qui reste à trouver (pigments) en dernier, puis le bouton « Écran titre ».
 - **Couleurs** : une seule couleur d'action (vermillon), textes à 4,5:1 au moins (`scripts/hud/Teintes.gd`) ; l'état du Trait d'encre et les cases repeintes du Délaveur se lisent aussi à leur forme.
+
+## Identité visuelle : l'encre de Chine (v1.4.0)
+Le menu est un objet du monde de Sépia : un **rouleau suspendu** peint à l'encre, sur lequel on appose un sceau.
+- **Matière** : papier de riz à bord frangé et fibres, rouleau (baguettes laquées, soie grise), lavis de pinceau, sceau vermillon. Tout est peint en code une seule fois au démarrage (`scripts/encre/Matiere.gd`, hasard semé), puis découpé en neuf (`StyleBoxTexture`) : aucune image générée, rien n'est refait pendant la partie.
+- **Lettrage** : Yuji Syuku (OFL, `fonts/YujiSyuku.ttf`, sous-ensemble latin avec tous les accents, licence `fonts/YujiSyuku-OFL.txt`), approche resserrée selon la taille (`Encre.police`).
+- **Bouton** : le seul bouton d'action est un **sceau rouge** ; les autres choix sont des **bandes de papier** collées.
+- **Verbe** : « Peindre » à la place de « Jouer ».
+- **Mouvement** : le lavis sous le choix courant **s'imbibe** (il s'étire et se resserre lentement, échelle seulement) ; `Encre.mouvement = false` le coupe.
+- **Palette** : papier #F4F0E6, encre #111111, sceau #C3272B, lavis #8C8C86 (décor seulement) ; `scripts/hud/Teintes.gd`.
+- En jeu : vies et compteurs sur des bandes de papier, consignes sur une feuille marquée d'un trait de pinceau, nom de qui parle sur un sceau, pause sur un rouleau, commandes au doigt en ensō (cercle d'un seul coup de pinceau).
+- `godot --path . --resolution 1600x720 -- --vitrine=/dossier --touch` (avec un écran) enregistre le titre, les chapitres, le jeu, la pause, un dialogue, le conte et la fin pour relire l'habillage.
 
 ## Les chapitres
 1. **Les Prés Délavés** : courir, sauter, rebondir sur les murs, l'autel du Vieux Pinceau, les premiers grands vides, le papier qui se déchire.
@@ -100,7 +111,7 @@ GODOT=godot tools/ci.sh                 # le robot joue toute la partie (écran 
 ```
 - `--check` : tous les scripts du projet se chargent.
 - `--unit` : `tests/unit` et `tests/integration` (sauvegarde et migrations, physique de Sépia, objets, chevalets, papier qui se déchire, Délaveur, pause, HUD, écrans : menus du titre au clavier, conte, fins, vrais chapitres construits depuis `levels/`).
-- `test_grille` (intégration) : la grille top 10 mesurée dans le vrai jeu : taille et hauteur du bouton principal, touchers avant de jouer (2 au plus), premier geste en moins de 10 s, main fantôme visible puis disparue (un toucher la traverse), contraste de chaque texte affiché, cibles d'au moins 44 points ; `test_guide`, `test_praise`, `test_palette` (contrastes, daltonismes, avec `tests/support/Vision.gd`).
+- `test_grille` (intégration) : la grille top 10 mesurée dans le vrai jeu : taille et hauteur du bouton principal, touchers avant de jouer (2 au plus), premier geste en moins de 10 s, main fantôme visible puis disparue (un toucher la traverse), contraste de chaque texte affiché, cibles d'au moins 44 points ; `test_guide`, `test_praise`, `test_palette` (contrastes, daltonismes, avec `tests/support/Vision.gd`), `test_encre` (habillage : accents de la police, matière semée et en cache, contraste de chaque boîte, verbe et sceau de l'accueil, mouvement réduit).
 - `--parcours` : `tests/parcours`. Un modèle de Sépia (`MoveSim`, mêmes constantes que `Player.gd`) est d'abord comparé au vrai moteur sur les mêmes entrées ; puis, pour chaque chapitre, des milliers de suites d'entrées (sauts, rebonds, Traits d'encre) sont jouées depuis le départ pour vérifier que l'autel, chaque chevalet, chaque pigment et la sortie sont atteignables. Enfin, le chemin trouvé jusqu'à la sortie (et jusqu'à l'autel au chapitre 1) est **rejoué d'une traite par la vraie Sépia dans le vrai chapitre** (`EngineReplay.gd`) : chaque étape doit l'amener sur la case visée, sans téléportation. Ce rejeu est fait deux fois : sans les ennemis (le modèle les ignore), puis avec eux (hasard fixé) : Sépia ne peut pas mourir, mais un coup la repousse ; elle revient alors au début de l'étape, attend une demi-seconde que l'ennemi passe et réessaie. Le journal donne le nombre de coups reçus et d'étapes réessayées ; le test échoue si un ennemi barre le chemin pour de bon. Le modèle lui-même est en deux fichiers : `MoveSim.gd` (Sépia, image par image) et `SimWorld.gd` (grille, collisions, traits d'encre).
 - `tools/check_sizes.sh` : aucun script de plus de 400 lignes.
 

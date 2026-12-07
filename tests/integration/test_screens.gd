@@ -21,8 +21,8 @@ func _texts(s: Control) -> Array:
 
 func test_titre_sans_sauvegarde() -> void:
 	var s := await _title()
-	eq(_texts(s), ["Jouer", "Chapitres", "Commandes", "Quitter"], "menu principal sans sauvegarde : un seul bouton d'action, « Jouer »")
-	eq(s.sel, 0, "« Jouer » est choisi d'abord")
+	eq(_texts(s), ["Peindre", "Chapitres", "Commandes", "Quitter"], "menu principal sans sauvegarde : un seul bouton d'action, « Peindre »")
+	eq(s.sel, 0, "« Peindre » est choisi d'abord")
 	await press("move_up")
 	eq(s.sel, 3, "flèche haut depuis le premier choix : on arrive sur le dernier")
 	await press("move_down")
